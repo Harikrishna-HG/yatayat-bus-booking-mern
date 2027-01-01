@@ -9,7 +9,7 @@ function Page() {
           Dear Visitor,
         </p>
         <p className="text-base text-gray-700 leading-relaxed mt-2">
-          Welcome to Bus Yatayat, your trusted partner for convenient and reliable transportation services. Whether you're planning your daily commute or a long-distance journey, we are here to ensure a comfortable and safe travel experience.
+          Welcome to Bus Yatayat, your trusted partner for convenient and reliable transportation services. Whether you&apos;re planning your daily commute or a long-distance journey, we are here to ensure a comfortable and safe travel experience.
         </p>
         <p className="text-base text-gray-700 leading-relaxed mt-4">
           Explore our wide range of services, including local and interstate bus routes, real-time bus tracking, and easy online ticket booking. We strive to provide you with the best travel experience by maintaining punctuality, cleanliness, and customer satisfaction.

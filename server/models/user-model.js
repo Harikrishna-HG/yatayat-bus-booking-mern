@@ -1,9 +1,12 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const jwt = require("jsonwebtoken")
+
+const SALT_ROUNDS = 10;
+
+// Makes email comparison case-insensitive without changing stored addresses.
+const EMAIL_COLLATION = { locale: 'en', strength: 2 };
 
 const userSchema = new mongoose.Schema({
-
   username: {
     type: String,
     required: true,
@@ -12,59 +15,37 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  phone:{
-    type:String,
+  phone: {
+    type: String,
     required: true,
   },
   password: {
     type: String,
     required: true,
+    // Never returned unless a query asks for it with select('+password').
+    select: false,
   },
   isAdmin: {
     type: Boolean,
     default: false,
   },
-
 });
 
+userSchema.index({ email: 1 }, { unique: true, collation: EMAIL_COLLATION });
 
 // secure the password
-userSchema.pre("save",async function(){
-const user = this;
-if(!user.isModified("password")){
-  next();
-}
-try {
-  const saltRound = await bcrypt.genSalt(10);
-  const hash_password = await bcrypt.hash(user.password, saltRound);
-  user.password = hash_password;
-
-} catch (error) {
-  next(error);
-}
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
 });
 
+userSchema.statics.findByEmail = async function (email) {
+  const matches = await this.find({ email }).collation(EMAIL_COLLATION).select('+password').limit(5);
+  // Older data may hold addresses that differ only by case, so prefer the exact one.
+  return matches.find((user) => user.email === email) || matches[0] || null;
+};
 
-// json web token
-
-userSchema.methods.generateToken = async function(){
-try {
-  return jwt.sign({
-    userId:this._id.toString(),
-    email: this.email,
-    isAdmin: this.isAdmin,
-  },
-  process.env.JWT_SECRET_KEY, 
-  {
-    expiresIn:"30d",
-  }
-
-);  
-} catch (error) {
-  console.error(error);
-}
-}
-
-const User = new mongoose.model('User', userSchema);
+const User = mongoose.model('User', userSchema);
 
 module.exports = User;
+module.exports.EMAIL_COLLATION = EMAIL_COLLATION;

@@ -1,18 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const {home, register, login}= require("../controller/auth-controller")
-const authControllers = require("../controller/auth-controller");
-const validate = require("../middlewares/validate-middleware");
-const { signupSchema } = require("../validators/auth-validator");
+const authControllers = require('../controller/auth-controller');
+const validate = require('../middlewares/validate-middleware');
+const asyncHandler = require('../utils/async-handler');
+const { signupSchema, loginSchema } = require('../validators/auth-validator');
 
-
-router.route("/").get(authControllers.home);
-
-router.route("/register")
-.post(validate(signupSchema),authControllers.register);
-
-router.route("/login").post(authControllers.login);
-
-
+router.get('/', authControllers.home);
+router.get('/me', asyncHandler(authControllers.me));
+router.post('/register', validate(signupSchema), asyncHandler(authControllers.register));
+router.post('/login', validate(loginSchema), asyncHandler(authControllers.login));
+router.post('/logout', authControllers.logout);
 
 module.exports = router;

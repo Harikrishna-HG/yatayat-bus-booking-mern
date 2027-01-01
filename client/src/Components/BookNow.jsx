@@ -8,10 +8,8 @@ const BookNow = () => {
   const [travelDate, setTravelDate] = useState('');
   const [tripType, setTripType] = useState('one-way');
   const [searchResults, setSearchResults] = useState([]);
-  const [selectedBus, setSelectedBus] = useState(null); // For tracking selected bus for payment
   const [showPaymentModal, setShowPaymentModal] = useState(false); // Payment modal state
   const [verificationCode, setVerificationCode] = useState(''); // Verification code input
-  const [paymentSuccess, setPaymentSuccess] = useState(false); // Payment success state
 
   const dummyBuses = [
     {
@@ -37,16 +35,14 @@ const BookNow = () => {
     setSearchResults(dummyBuses);
   };
 
-  const handleBookNow = (bus) => {
-    setSelectedBus(bus); // Set selected bus for booking
+  const handleBookNow = () => {
     setShowPaymentModal(true); // Show payment modal
   };
 
   const handlePaymentSubmit = () => {
     if (verificationCode === '8848') {
-      setPaymentSuccess(true); // Set payment success state
       setShowPaymentModal(false); // Close payment modal
-      toast.success('Payment Successful! Your booking is confirmed.');
+      toast.success('Demo complete. No payment was taken and no seat was reserved.');
     } else {
       toast.error('Invalid verification code. Please try again.');
     }
@@ -133,7 +129,7 @@ const BookNow = () => {
             ))}
           </div>
         ) : (
-          <p className="text-white">No search results yet. Fill out the form and click "Search" to see available buses.</p>
+          <p className="text-white">No search results yet. Fill out the form and click &quot;Search&quot; to see available buses.</p>
         )}
       </div>
 
@@ -142,6 +138,9 @@ const BookNow = () => {
         <div className="fixed inset-0 flex items-center justify-center bg-gray-800 bg-opacity-75">
           <div className="bg-white p-8 rounded-lg shadow-lg w-96">
             <h3 className="text-xl font-bold text-purple-700 mb-4">Payment Options</h3>
+            <p className="mb-4 p-2 text-sm rounded bg-yellow-100 text-yellow-900">
+              Demo only. No payment is taken and no seat is reserved.
+            </p>
             <p className="mb-2 text-purple-700">Select a payment method:</p>
             <select className="w-full p-2 border rounded mb-4 text-purple-700">
               <option value="esewa">eSewa</option>
@@ -161,6 +160,12 @@ const BookNow = () => {
               className="w-full p-2 bg-purple-600 text-white rounded hover:bg-purple-700"
             >
               Submit Payment
+            </button>
+            <button
+              onClick={() => setShowPaymentModal(false)}
+              className="w-full p-2 mt-2 border rounded text-purple-700"
+            >
+              Cancel
             </button>
           </div>
         </div>

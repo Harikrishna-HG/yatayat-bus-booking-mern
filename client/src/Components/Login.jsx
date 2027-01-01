@@ -4,10 +4,11 @@ import googleLogo from '../assets/google-icon.svg';
 import microsoftLogo from '../assets/microsoft-icon.svg';
 import loginImage from '../assets/img5.jpg'; 
 import { toast } from 'react-toastify';
+import { api } from '../api';
 
 
 
-const Login = ({ isDarkMode }) => {
+const Login = ({ isDarkMode, onLogin }) => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate(); // Use the hook for navigation
   const [user, setUser] = useState({  
@@ -30,33 +31,12 @@ const Login = ({ isDarkMode }) => {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`https://main-yxw3.onrender.com`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(user),
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        console.log("login", data);
-
-        // Check for admin credentials
-        if (user.email === 'admin@gmail.com' && user.password === 'admin') {
-          navigate('/admin');
-        } else {
-          toast.success("Login Successful");
-          navigate("/");
-        }
-        
-        setUser({ email: "", password: "" });
-      } else {
-        toast.error("Invalid credentials");
-      }
+      const { data } = await api('/api/auth/login', { method: 'POST', body: user });
+      onLogin(data.user);
+      toast.success("Login Successful");
+      navigate("/");
     } catch (error) {
-      console.log("login", error);
-    } finally {
+      toast.error(error.message);
       setIsLoading(false);
     }
   };
@@ -87,9 +67,11 @@ const Login = ({ isDarkMode }) => {
             </h2>
             <form onSubmit={handleSubmit}>
               <div className="mb-4">
-                <label className={`block mb-2 ${isDarkMode ? "text-purple-700" : "text-purple-700"}`}>Email:</label>
+                <label htmlFor="login-email" className="block mb-2 text-purple-700">Email:</label>
                 <input
-                  type="text"
+                  id="login-email"
+                  type="email"
+                  required
                   placeholder="Enter your email"
                   name="email"
                   value={user.email}
@@ -100,9 +82,11 @@ const Login = ({ isDarkMode }) => {
               </div>
 
               <div className="mb-4">
-                <label className="block mb-2 text-purple-700">Password:</label>
+                <label htmlFor="login-password" className="block mb-2 text-purple-700">Password:</label>
                 <input
+                  id="login-password"
                   type="password"
+                  required
                   placeholder="Enter your password"
                   name="password"
                   value={user.password}

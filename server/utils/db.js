@@ -1,19 +1,22 @@
 const mongoose = require('mongoose');
 
+// Reject query operators that arrive inside filter values.
+mongoose.set('sanitizeFilter', true);
 
-const URI = process.env.MONGODB_URI;
-mongoose.connect(URI);
-
-
-const connectDb = async () => {
-    try {
-      await mongoose.connect(URI);
-      console.log('Connected to DB');
-    } catch (error) {
-      console.error('Connection to DB failed');
-        process.exit(0);
-    }
+const connectDb = async (uri) => {
+  await mongoose.connect(uri, {
+    maxPoolSize: 10,
+    serverSelectionTimeoutMS: 10000,
+    // Indexes are created on purpose with `npm run db:indexes`, never as a side effect of starting.
+    autoIndex: false,
+  });
 };
 
-module.exports = connectDb;
+const disconnectDb = () => mongoose.disconnect();
 
+const isDbReady = () => mongoose.connection.readyState === 1;
+
+// Driver messages can contain the connection string, so strip any credentials.
+const safeDbMessage = (error) => String(error.message).replace(/\/\/[^@\s]*@/g, '//<hidden>@');
+
+module.exports = { connectDb, disconnectDb, isDbReady, safeDbMessage };

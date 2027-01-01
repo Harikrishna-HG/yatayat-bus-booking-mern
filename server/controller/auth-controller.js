@@ -1,73 +1,63 @@
-const User = require("../models/user-model");
-var bcrypt = require('bcryptjs');
+const bcrypt = require('bcryptjs');
+const User = require('../models/user-model');
+const HttpError = require('../utils/http-error');
+const { findSessionUser } = require('../middlewares/auth-middleware');
+const { startSession, endSession } = require('../utils/session');
 
+const DUPLICATE_KEY = 11000;
 
-const home = async (req, res) => {
-  try {
-    res.status(201).send("Welcome to the server using router!");
-  } catch (error) {
-    console.log(error);
-  }
+// Compared against when the email is unknown, so both failures take the same time.
+const DUMMY_HASH = bcrypt.hashSync('no-such-user', 10);
+
+const publicUser = (user) => ({
+  id: user._id.toString(),
+  username: user.username,
+  email: user.email,
+  isAdmin: user.isAdmin === true,
+});
+
+const home = (req, res) => {
+  res.status(200).send('Welcome to the server using router!');
 };
 
 // Registration Logic
 const register = async (req, res) => {
+  const { username, email, phone, password } = req.body;
+
+  if (await User.findByEmail(email)) throw new HttpError(409, 'User Already Exists');
+
   try {
-    console.log(req.body);
-    const { username, email, phone, password } = req.body;
-
-    // Check if the user already exists
-    const userExist = await User.findOne({ email });
-    if (userExist) {
-      return res.status(400).json({ msg: 'User Already Exists' });
-    }
-
-    // Hash Password
-    const saltRound = 10;
-    const hash_password = await bcrypt.hash(password, saltRound);
-
-    // Create User with hashed password
-    const userCreated = await User.create({
-      username, email, phone, password, });
-
-    // Respond with user details and token
-    res.status(201).json({
-      msg: "Registration successful",
-      token: await userCreated.generateToken(),
-      userId: userCreated._id.toString(),
-    });
+    // The model hashes the password before saving.
+    const user = await User.create({ username, email, phone, password });
+    res.status(201).json({ message: 'Registration successful', userId: user._id.toString() });
   } catch (error) {
-    console.error(error); // Log the error for debugging
-    res.status(500).json('Internal Server Error');
+    // Two signups at the same moment: the unique index rejects the second.
+    if (error.code === DUPLICATE_KEY) throw new HttpError(409, 'User Already Exists');
+    throw error;
   }
 };
 
 // User login logic
 const login = async (req, res) => {
-  try {
-    const {email, password} = req.body;
+  const { email, password } = req.body;
 
-    // Check if the user exists
-    const userExist = await User.findOne({email});
-    if (!userExist) {
-      return res.status(400).json({ message: "Invalid Credentials" });
-    }
+  const user = await User.findByEmail(email);
+  const passwordMatches = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+  if (!user || !passwordMatches) throw new HttpError(401, 'Invalid email or password');
 
-    // Compare the password
-    const user = await bcrypt.compare(password, userExist.password);
-    if(user){
-      res.status(200).json({
-        msg: "Login successful",
-        token: await userExist.generateToken(),
-        userId: userExist._id.toString(),
-      });
-    }else{
-      res.status(401).json({ message: "Invalid email or password" });
-    }
-  }catch (error) {
-    console.error(error); // Log the error for debugging
-    res.status(500).json('Internal Server Error');
-  }};
+  startSession(res, user._id);
+  res.status(200).json({ message: 'Login successful', user: publicUser(user) });
+};
 
-module.exports = { home, register, login };
- 
+const logout = (req, res) => {
+  endSession(res);
+  res.status(200).json({ message: 'Logged out' });
+};
+
+// Answers 200 with null for visitors, so pages can ask without causing an error.
+const me = async (req, res) => {
+  const user = await findSessionUser(req);
+  res.status(200).json({ user: user ? publicUser(user) : null });
+};
+
+module.exports = { home, register, login, logout, me };

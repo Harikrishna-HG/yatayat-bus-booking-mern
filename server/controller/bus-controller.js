@@ -1,27 +1,33 @@
 const Bus = require('../models/bus-model');
+const HttpError = require('../utils/http-error');
+const { busListSchema } = require('../validators/bus-validator');
 
 // Function to handle GET requests
 const getAllBuses = async (req, res) => {
-  try {
-    const buses = await Bus.find({}); // Fetch all documents from the "bus" collection
-    res.json(buses); // Return the data as JSON
-  } catch (error) {
-    res.status(500).json({ error: 'Internal Server Error' });
-  }
+  const query = busListSchema.safeParse(req.query);
+  if (!query.success) throw new HttpError(400, 'Invalid page or limit');
+  const { page, limit } = query.data;
+
+  const [buses, total] = await Promise.all([
+    Bus.find({})
+      .sort({ _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Bus.estimatedDocumentCount(),
+  ]);
+
+  // The body stays a plain array. The total goes in a header.
+  res.set('X-Total-Count', String(total)).json(buses);
 };
 
-// Function to handle POST requests
+// Function to handle POST requests. The body has already been validated.
 const addBus = async (req, res) => {
-  try {
-    const newBus = new Bus(req.body); // Create a new Bus document with request body
-    const savedBus = await newBus.save(); // Save the document to the database
-    res.status(201).json(savedBus); // Respond with the saved document
-  } catch (error) {
-    res.status(400).json({ error: 'Bad Request' }); // Handle errors
-  }
+  const savedBus = await Bus.create(req.body);
+  res.status(201).json(savedBus);
 };
 
 module.exports = {
   getAllBuses,
-  addBus
+  addBus,
 };

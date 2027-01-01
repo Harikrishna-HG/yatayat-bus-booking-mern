@@ -1,0 +1,19 @@
+title = "Yatayat secret scanning"
+
+[extend]
+useDefault = true
+
+# The default rules miss both of the secrets that were once committed here.
+[[rules]]
+id = "mongodb-atlas-uri"
+description = "MongoDB Atlas connection string with a password"
+regex = '''mongodb(?:\+srv)?://[^\s/:@<]+:([^\s/@<]+)@[^\s/]+\.mongodb\.net'''
+secretGroup = 1
+keywords = ["mongodb"]
+
+[[rules]]
+id = "jwt-signing-secret"
+description = "JWT signing secret in an env file"
+regex = '''JWT_SECRET(?:_KEY)?[ \t]*=[ \t]*["']?([^\s"'<]{8,})'''
+secretGroup = 1
+keywords = ["jwt_secret"]

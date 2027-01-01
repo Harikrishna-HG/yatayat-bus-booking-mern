@@ -1,11 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const busController = require('../controller/bus-controller');
+const { requireAdmin } = require('../middlewares/auth-middleware');
+const validate = require('../middlewares/validate-middleware');
+const asyncHandler = require('../utils/async-handler');
+const { busSchema } = require('../validators/bus-validator');
 
-// Handle GET requests to fetch all buses
-router.get('/', busController.getAllBuses);
+// Anyone can list buses
+router.get('/', asyncHandler(busController.getAllBuses));
 
-// Handle POST requests to add a new bus
-router.post('/', busController.addBus);
+// Only admins can add a bus
+router.post('/', requireAdmin, validate(busSchema), asyncHandler(busController.addBus));
 
 module.exports = router;

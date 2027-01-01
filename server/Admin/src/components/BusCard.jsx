@@ -1,121 +1,84 @@
 import React, { useState } from 'react';
+import { api } from '../api';
 
-export const BusForm = () => {
-  const [user, setUser] = useState({
-    busnumber: "",
-    bustype: "",
-    category: "",
-    price: "",
-    contact: "",
-    seats: ""
-  });
+const EMPTY_BUS = {
+  busnumber: "",
+  bustype: "",
+  category: "",
+  price: "",
+  contact: "",
+  seats: ""
+};
+
+const FIELDS = [
+  { name: 'busnumber', label: 'Bus Number:', type: 'text' },
+  { name: 'bustype', label: 'Bus Type:', type: 'text' },
+  { name: 'category', label: 'Category:', type: 'text' },
+  { name: 'price', label: 'Price:', type: 'number' },
+  { name: 'contact', label: 'Contact:', type: 'number' },
+  { name: 'seats', label: 'Available Seats:', type: 'number' },
+];
+
+const BusForm = ({ onSessionExpired }) => {
+  const [bus, setBus] = useState(EMPTY_BUS);
+  const [status, setStatus] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleInput = (e) => {
     const { name, value } = e.target;
-    setUser({
-      ...user,
+    setBus({
+      ...bus,
       [name]: value,
     });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log(user);
-
+    setStatus(null);
+    setIsSaving(true);
     try {
-      const response = await fetch(`http://localhost:5000/api/bus`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(user),
-      });
-
-      if (response.ok) {
-        setUser({
-          busnumber: "",
-          bustype: "",
-          category: "",
-          price: "",
-          contact: "",
-          seats: ""
-        });
-        console.log("Data submitted successfully:", await response.json());
-      } else {
-        alert("Form failed to submit data");
-      }
+      await api('/api/bus', { method: 'POST', body: bus });
+      setBus(EMPTY_BUS);
+      setStatus({ ok: true, text: 'Bus saved.' });
     } catch (error) {
-      console.error("Error submitting form:", error);
-      alert("An error occurred while submitting the form");
+      if (error.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setStatus({ ok: false, text: error.message });
     }
+    setIsSaving(false);
   };
 
   return (
     <div>
       <div className="p-2 bg-purple-700">
       <form onSubmit={handleSubmit} className="space-y-4 bg-white p-4 rounded shadow-md">
-        <div>
-          <label className="block text-purple-700">Bus Number:</label>
-          <input
-            type="text"
-            name="busnumber"
-            value={user.busnumber}
-            onChange={handleInput}
-            className="w-full p-2 border rounded text-purple-700"
-          />
-        </div>
-        <div>
-          <label className="block text-purple-700">Bus Type:</label>
-          <input
-            type="text"
-            name="bustype"
-            value={user.bustype}
-            onChange={handleInput}
-            className="w-full p-2 border rounded text-purple-700"
-          />
-        </div>
-        <div>
-          <label className="block text-purple-700">Category:</label>
-          <input
-            type="text"
-            name="category"
-            value={user.category}
-            onChange={handleInput}
-            className="w-full p-2 border rounded text-purple-700"
-          />
-        </div>
-        <div>
-          <label className="block text-purple-700">Price:</label>
-          <input
-            type="number"
-            name="price"
-            value={user.price}
-            onChange={handleInput}
-            className="w-full p-2 border rounded text-purple-700"
-          />
-        </div>
-        <div>
-          <label className="block text-purple-700">Contact:</label>
-          <input
-            type="number"
-            name="contact"
-            value={user.contact}
-            onChange={handleInput}
-            className="w-full p-2 border rounded text-purple-700"
-          />
-        </div>
-        <div>
-          <label className="block text-purple-700">Available Seats:</label>
-          <input
-            type="number"
-            name="seats"
-            value={user.seats}
-            onChange={handleInput}
-            className="w-full p-2 border rounded text-purple-700"
-          />
-        </div>
-        <button type="submit" className="bg-purple-600 text-white py-2 px-4 rounded hover:bg-purple-700">
-          Save
+        {FIELDS.map(({ name, label, type }) => (
+          <div key={name}>
+            <label htmlFor={name} className="block text-purple-700">{label}</label>
+            <input
+              id={name}
+              type={type}
+              name={name}
+              value={bus[name]}
+              onChange={handleInput}
+              min={type === 'number' ? 0 : undefined}
+              step={name === 'price' ? 'any' : undefined}
+              required
+              className="w-full p-2 border rounded text-purple-700"
+            />
+          </div>
+        ))}
+        {status && (
+          <p role="status" className={status.ok ? 'text-green-600' : 'text-red-600'}>{status.text}</p>
+        )}
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="bg-purple-600 text-white py-2 px-4 rounded hover:bg-purple-700 disabled:opacity-60"
+        >
+          {isSaving ? 'Saving...' : 'Save'}
         </button>
       </form>
       </div>

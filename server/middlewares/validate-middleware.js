@@ -1,25 +1,12 @@
-const validate = (schema) =>async(req, res, next)=> {
+const HttpError = require('../utils/http-error');
 
-
-  try {
-    const  parseBody = await schema.parseAsync(req.body);
-    req.body = parseBody;
-    next();
-  } catch (err) {
-    const status =422;
-    const message = "Fill the input properly";
-    const extraDetails = err.errors[0].message;
-    const error ={
-      status,
-      message,
-      extraDetails,
-    }
-    console.log(error);
-    next(error);
+const validate = (schema) => (req, res, next) => {
+  const result = schema.safeParse(req.body);
+  if (!result.success) {
+    return next(new HttpError(422, 'Fill the input properly', result.error.issues[0].message));
   }
+  req.body = result.data;
+  next();
 };
 
 module.exports = validate;
-
-
-

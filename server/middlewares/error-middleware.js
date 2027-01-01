@@ -1,11 +1,16 @@
+// Express recognises error middleware by its four arguments.
+// eslint-disable-next-line no-unused-vars
 const errorMiddleware = (err, req, res, next) => {
-  // Use logical OR (||) to provide default values
-  const status = err.status || 500;
-  const message = err.message || "Backend Error";
-  const extraDetails = err.extraDetails || "Error from Backend";
+  const status = err.status >= 400 && err.status < 600 ? err.status : 500;
 
-  // Send the JSON response
-  return res.status(status).json({ message, extraDetails });
+  if (status >= 500) {
+    // Log the route and stack only. Request bodies can contain passwords.
+    console.error(`${req.method} ${req.path} failed:`, err.stack || err);
+    return res.status(status).json({ message: 'Internal Server Error' });
+  }
+
+  const message = err.expose ? err.message : 'Bad Request';
+  return res.status(status).json({ message, ...(err.extraDetails && { extraDetails: err.extraDetails }) });
 };
 
 module.exports = errorMiddleware;

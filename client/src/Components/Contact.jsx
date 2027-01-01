@@ -1,6 +1,7 @@
 import React from 'react';
 import { useState } from "react";
 import { toast } from 'react-toastify';
+import { api } from '../api';
 
 
 function Contact({ isDarkMode }) {
@@ -26,32 +27,15 @@ function Contact({ isDarkMode }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log(user);
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      // Implement your signup logic here (API calls, validation, etc.)
-    }, 2000);
     try {
-      const response = await fetch(`http://localhost:5000/api/form/contact`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(user),
-      });
-
-      if (response.ok) {
-        toast.success("Message is successfully sent to the admin");
-
-        setUser({ username: "", email: "",message:"" })
-      }
-      else {
-        toast.error("Invalid type of message");
-      }
-      console.log(response);
+      await api('/api/form/contact', { method: 'POST', body: user });
+      toast.success("Message is successfully sent to the admin");
+      setUser({ username: "", email: "", message: "" })
     } catch (error) {
-      console.log("register", error);
+      toast.error(error.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -62,7 +46,7 @@ function Contact({ isDarkMode }) {
 
       <h2 className={`text-2xl pt-8 text-center uppercase  ${isDarkMode ? "bg-purple-700 text-white" : "text-purple-700 bg-white"}`}>Contact</h2>
 
-      <section id="contact" className={` py-10 px-4 md:px-24${isDarkMode ? "bg-purple-700" : " bg-white"}`}>
+      <section id="contact" className={` py-10 px-4 md:px-24 ${isDarkMode ? "bg-purple-700" : " bg-white"}`}>
 
         <div className="flex flex-col md:flex-row items-center justify-center">
           <div className="md:w-1/2 md:pl-12 p-6 md:p-0">
@@ -70,15 +54,19 @@ function Contact({ isDarkMode }) {
               className="rounded-xl shadow-xl md:rounded-2xl mx-auto md:mx-0"
               src="https://img.freepik.com/free-vector/young-woman-uses-computer-work-reduce-infection_1150-34985.jpg?t=st=1720269484~exp=1720273084~hmac=f0fee507baf60451e075c41e84da73481f60ea539b415d46095196ee9866ed35&w=740"
               alt="Illustration"
+              loading="lazy"
             />
           </div>
 
           <div className="md:w-1/2 md:pr-12 p-6 md:pl-6 flex flex-col">
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
-                <label className="block mb-2 ml-2 md:ml-0">Username:</label>
+                <label htmlFor="contact-username" className="block mb-2 ml-2 md:ml-0">Username:</label>
                 <input
+                  id="contact-username"
                   type="text"
+                  required
+                  maxLength={100}
                   name="username"
                   value={user.username}
                   onChange={handleInput}
@@ -88,13 +76,15 @@ function Contact({ isDarkMode }) {
                 />
               </div>
               <div className="mb-3">
-                <label className="block mb-2 ml-2 md:ml-0">Email:</label>
+                <label htmlFor="contact-email" className="block mb-2 ml-2 md:ml-0">Email:</label>
                 <input
+                  id="contact-email"
                   type="email"
+                  required
                   name="email"
                   autoComplete="off"
 
-                  value={user.name}
+                  value={user.email}
                   onChange={handleInput}
 
                   placeholder="Type your email"
@@ -102,9 +92,12 @@ function Contact({ isDarkMode }) {
                 />
               </div>
               <div className="mb-3">
-                <label className="block mb-2 ml-2 md:ml-0">Message:</label>
+                <label htmlFor="contact-message" className="block mb-2 ml-2 md:ml-0">Message:</label>
                 <textarea
+                  id="contact-message"
                   rows="3"
+                  required
+                  maxLength={2000}
                   placeholder="Type your message"
                   name="message"
                   value={user.message}

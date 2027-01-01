@@ -4,7 +4,7 @@ import { toast } from 'react-toastify';
 
 const HeroSection = ({ isDarkMode }) => {
   const navigate = useNavigate(); // Initialize useNavigate hook
-  const notify = () => toast.promise("Book your seat now");
+  const notify = () => toast("Book your seat now");
 
   const handleBookNow = () => {
     navigate('/booknow'); // it navigate to the BookNow page

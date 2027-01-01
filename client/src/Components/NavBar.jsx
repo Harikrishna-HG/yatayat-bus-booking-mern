@@ -3,7 +3,9 @@ import "@fortawesome/fontawesome-free/css/all.min.css";
 import { Link } from "react-router-dom";
 import image from "../assets/vehicle.png"; // adjust the path if needed
 
-const NavBar = ({ isDarkMode, toggleDarkMode, toggleMenu, isMenuOpen }) => {
+const NavBar = ({ isDarkMode, toggleDarkMode, toggleMenu, isMenuOpen, user }) => {
+  const session = user ? { to: "/loginout", label: "Logout" } : { to: "/login", label: "Login" };
+
   return (
     <>
                   <hr className={`border-t-4 ${isDarkMode ? "border-white" : "border-purple-700"} w-full`} />
@@ -42,6 +44,12 @@ const NavBar = ({ isDarkMode, toggleDarkMode, toggleMenu, isMenuOpen }) => {
          <Link to="/faq" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
            FAQs
          </Link>
+         <Link to="/booknow" className="hover:text-gray-800 text-center block md:hidden mt-4 mx-2">
+           Book Now
+         </Link>
+         <Link to={session.to} className="hover:text-gray-800 text-center block md:hidden mt-4 mx-2">
+           {session.label}
+         </Link>
         
         </nav>
         </div>
@@ -56,22 +64,22 @@ const NavBar = ({ isDarkMode, toggleDarkMode, toggleMenu, isMenuOpen }) => {
             Book Now
           </Link>
           
-          <button onClick={toggleDarkMode} className="ml-4 p-2 rounded hover:bg-gray-200">
+          <button onClick={toggleDarkMode} aria-label="Toggle dark mode" className="ml-4 p-2 rounded hover:bg-gray-200">
             <i className={`fas ${isDarkMode ? "fa-sun" : "fa-moon"}`}></i>
           </button>
           
           <Link
-            to="/login"
+            to={session.to}
             className={`ml-4 px-4 py-2 rounded shadow-sm hover:bg-purple-700 hover:border hover:text-white ${
               isDarkMode ? "bg-white text-purple-700" : "bg-purple-700 text-white"
             } hidden md:block`}
           >
-            Login
+            {session.label}
           </Link>
         </div>
 
         <div className="block md:hidden">
-          <button onClick={toggleMenu} className="flex items-center px-3 py-2 border rounded text-white border-white">
+          <button onClick={toggleMenu} aria-label="Toggle menu" aria-expanded={isMenuOpen} className="flex items-center px-3 py-2 border rounded text-white border-white">
             <svg
               className={`h-3 w-3 ${
                 isDarkMode ? "fill-white bg-purple-700" : "fill-purple-700 bg-white"

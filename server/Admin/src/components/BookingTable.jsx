@@ -11,6 +11,7 @@ const BookingTable = () => {
 
   return (
     <div className="overflow-x-auto mt-6">
+      <p className="mb-2 text-sm text-gray-500">Sample data. Bookings are not connected to the server yet.</p>
       <table className="min-w-full bg-white shadow-md rounded-lg">
         <thead>
           <tr>

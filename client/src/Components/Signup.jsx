@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import googleLogo from '../assets/google-icon.svg'; // Ensure you have the logo assets
 import microsoftLogo from '../assets/microsoft-icon.svg';
-import signupImage from '../assets/siting.avif'; // Your uploaded image
-import { Navigate } from 'react-router-dom'; // Import the hook for navigation
+import { useNavigate } from 'react-router-dom'; // Import the hook for navigation
 import { toast } from 'react-toastify';
+import { api } from '../api';
 
 
 const Signup = ({ isDarkMode }) => {
   const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
   const [user, setUser] = useState({
     username: '',
     email: '',
@@ -33,33 +34,14 @@ const Signup = ({ isDarkMode }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log(user);
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      // Implement your signup logic here (API calls, validation, etc.)
-    }, 20);
     try {
-      const response = await fetch(`https://main-yxw3.onrender.com`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(user),
-      });
-
-      if (response.ok) {
-        toast.success("User Registered Successfully");
-
-        setUser({ username: "", email: "", phone: "", password: "" })
-      Navigate("/login");
-      }
-      else {
-        toast.error("Invalid credentials");
-      }
-      console.log(response);
+      await api('/api/auth/register', { method: 'POST', body: user });
+      toast.success("User Registered Successfully");
+      navigate("/login");
     } catch (error) {
-      console.log("register", error);
+      toast.error(error.message);
+      setIsLoading(false);
     }
   };
 
@@ -81,9 +63,12 @@ const Signup = ({ isDarkMode }) => {
 
             <form onSubmit={handleSubmit}>
               <div className="mb-4">
-                <label className="block mb-2  text-purple-700">Username:</label>
+                <label htmlFor="signup-username" className="block mb-2  text-purple-700">Username:</label>
                 <input
+                  id="signup-username"
                   type="text"
+                  required
+                  minLength={3}
                   name="username"
                   value={user.username}
                   onChange={handleInput}
@@ -95,23 +80,28 @@ const Signup = ({ isDarkMode }) => {
               </div>
 
               <div className="mb-4">
-                <label className="block mb-2  text-purple-700">Email:</label>
+                <label htmlFor="signup-email" className="block mb-2  text-purple-700">Email:</label>
                 <input
+                  id="signup-email"
                   type="email"
+                  required
                   name="email"
                   value={user.email}
                   onChange={handleInput}
                   autoComplete='off'
 
-                  placeholder="Enter your phone"
+                  placeholder="Enter your email"
                   className="w-full px-4 py-2 rounded-md border text-purple-700 border-gray-300"
                 />
               </div>
 
               <div className="mb-4">
-                <label className="block mb-2 text-purple-700">Phone:</label>
+                <label htmlFor="signup-phone" className="block mb-2 text-purple-700">Phone:</label>
                 <input
-                  type="number"
+                  id="signup-phone"
+                  type="tel"
+                  required
+                  minLength={10}
                   name="phone"
                   value={user.phone}
                   onChange={handleInput}
@@ -123,9 +113,12 @@ const Signup = ({ isDarkMode }) => {
               </div>
 
               <div className="mb-4">
-                <label className="block mb-2 text-purple-700">Password:</label>
+                <label htmlFor="signup-password" className="block mb-2 text-purple-700">Password:</label>
                 <input
+                  id="signup-password"
                   type="password"
+                  required
+                  minLength={8}
                   name="password"
                   value={user.password}
                   autoComplete='off'

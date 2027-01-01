@@ -4,7 +4,7 @@ import PassengerTable from './PassengerTable';
 import BookingTable from './BookingTable';
 import BusCard  from './BusCard';
 
-const Dashboard = ({ img }) => {
+const Dashboard = ({ img, onSignOut, onSessionExpired }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard'); // To track active tab
 
@@ -42,7 +42,7 @@ const Dashboard = ({ img }) => {
               className="w-8 h-8 md:w-10 md:h-10 rounded-full border-2 border-white"
             />
             {/* Sign Out Button */}
-            <button className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 md:px-4 md:py-2 rounded-lg text-xs md:text-sm">
+            <button onClick={onSignOut} className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 md:px-4 md:py-2 rounded-lg text-xs md:text-sm">
               Sign Out
             </button>
           </div>
@@ -99,7 +99,7 @@ const Dashboard = ({ img }) => {
 
           {activeTab === 'passengers' && <PassengerTable />}
           {activeTab === 'booking' && <BookingTable />}
-          {activeTab === 'addbuses' && <BusCard />}
+          {activeTab === 'addbuses' && <BusCard onSessionExpired={onSessionExpired} />}
         </main>
       </div>
     </div>

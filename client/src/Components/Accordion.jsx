@@ -15,7 +15,18 @@ const Accordion = ({ isDarkMode }) => {
         <div className="pb-12 border-4 mb-5">
           {faqData.map((faq, index) => (
             <div key={index} className="max-w-full my-6 px-6 py-2 border-b-2 border-white cursor-pointer text-white">
-              <div className="flex  justify-between items-center" onClick={() => toggleAnswer(index)}>
+              <div
+                className="flex  justify-between items-center"
+                role="button"
+                tabIndex={0}
+                aria-expanded={activeIndex === index}
+                onClick={() => toggleAnswer(index)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  toggleAnswer(index);
+                }}
+              >
                 <h3 className={`text-xl   ${isDarkMode ? " text-white" : "text-purple-700"}`}>{faq.question}</h3>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"

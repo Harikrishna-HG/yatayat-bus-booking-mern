@@ -68,15 +68,11 @@ const Team = ({isDarkMode}) => {
           {developers.map((dev, index) => (
             <div key={index} className="bg-white rounded-lg shadow-lg overflow-hidden border-4 border-purple-700">
               <div className="relative">
-                <img
-                  // src={developers.image}
-                  // alt={dev.name}
-                  className="w-full h-60 object-cover"
-                />
+                <div className="w-full h-60" />
                 <div className="absolute inset-0 flex items-center justify-center">
                   <img
                     src={dev.image}
-                    alt={dev}
+                    alt={dev.name}
                     className="w-40 h-40 rounded-full border-4 border-white"
                   />
                 </div>
