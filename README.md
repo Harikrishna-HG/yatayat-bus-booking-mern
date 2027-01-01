@@ -11,8 +11,9 @@ A bus booking website built with MongoDB, Express, React and Node.js.
 ## What works today
 
 - Sign up, log in and log out
-- List buses, and add buses as an admin
+- List buses
 - Send a message through the contact form
+- As an admin: add, edit and delete buses, read contact messages, and see totals for buses, messages and users
 
 **Booking and payment are a demo.** The booking page shows two sample buses. It reserves nothing and takes no money. The booking and passenger tables in the admin panel also show sample data.
 
@@ -78,7 +79,11 @@ You need Node.js 22.12 or newer and a MongoDB database.
 | `GET /api/auth/me` | Anyone | Returns `{ "user": null }` when logged out |
 | `GET /api/bus?page=1&limit=100` | Anyone | Returns an array. The total is in the `X-Total-Count` header |
 | `POST /api/bus` | Admin | |
+| `PUT /api/bus/:id` | Admin | Send all fields |
+| `DELETE /api/bus/:id` | Admin | |
 | `POST /api/form/contact` | Anyone | 5 messages per 15 minutes |
+| `GET /api/form/contact?page=1&limit=100` | Admin | Newest first |
+| `GET /api/admin/stats` | Admin | Totals for the dashboard |
 | `GET /api/health` | Anyone | `503` when the database is unavailable |
 
 Errors look like `{ "message": "...", "extraDetails": "..." }`.

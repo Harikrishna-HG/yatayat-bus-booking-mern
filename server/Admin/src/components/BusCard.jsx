@@ -19,8 +19,11 @@ const FIELDS = [
   { name: 'seats', label: 'Available Seats:', type: 'number' },
 ];
 
-const BusForm = ({ onSessionExpired }) => {
-  const [bus, setBus] = useState(EMPTY_BUS);
+const fieldsOf = (bus) => Object.fromEntries(FIELDS.map(({ name }) => [name, String(bus[name] ?? '')]));
+
+// Adds a new bus, or edits the one passed as `bus`.
+const BusForm = ({ bus: existingBus, onSaved, onCancel, onSessionExpired }) => {
+  const [bus, setBus] = useState(existingBus ? fieldsOf(existingBus) : EMPTY_BUS);
   const [status, setStatus] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -37,6 +40,11 @@ const BusForm = ({ onSessionExpired }) => {
     setStatus(null);
     setIsSaving(true);
     try {
+      if (existingBus) {
+        await api(`/api/bus/${existingBus._id}`, { method: 'PUT', body: bus });
+        onSaved();
+        return;
+      }
       await api('/api/bus', { method: 'POST', body: bus });
       setBus(EMPTY_BUS);
       setStatus({ ok: true, text: 'Bus saved.' });
@@ -54,6 +62,7 @@ const BusForm = ({ onSessionExpired }) => {
     <div>
       <div className="p-2 bg-purple-700">
       <form onSubmit={handleSubmit} className="space-y-4 bg-white p-4 rounded shadow-md">
+        {existingBus && <h2 className="text-lg font-semibold text-purple-700">Edit {existingBus.busnumber}</h2>}
         {FIELDS.map(({ name, label, type }) => (
           <div key={name}>
             <label htmlFor={name} className="block text-purple-700">{label}</label>
@@ -80,6 +89,16 @@ const BusForm = ({ onSessionExpired }) => {
         >
           {isSaving ? 'Saving...' : 'Save'}
         </button>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSaving}
+            className="ml-2 py-2 px-4 border rounded text-purple-700 disabled:opacity-60"
+          >
+            Cancel
+          </button>
+        )}
       </form>
       </div>
     </div>

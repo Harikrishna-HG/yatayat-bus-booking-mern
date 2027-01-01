@@ -51,6 +51,62 @@ test('lists buses publicly as an array, in pages', async () => {
   await request(app).get('/api/bus?limit=100000').expect(400);
 });
 
+test('admins can edit and delete a bus, others cannot', async () => {
+  const bus = await Bus.create(validBus);
+  const url = `/api/bus/${bus._id}`;
+  const changed = { ...validBus, price: '750' };
+
+  await request(app).put(url).send(changed).expect(401);
+  await request(app).delete(url).expect(401);
+  const customer = await loginAs(app);
+  await customer.put(url).send(changed).expect(403);
+  await customer.delete(url).expect(403);
+  assert.equal((await Bus.findById(bus._id)).price, 500);
+
+  const admin = await loginAs(app, { email: 'admin@example.com', isAdmin: true });
+  await admin.put(url).send({ ...changed, seats: -1 }).expect(422);
+  assert.equal((await admin.put(url).send(changed).expect(200)).body.price, 750);
+  await admin.delete(url).expect(200);
+  assert.equal(await Bus.countDocuments(), 0);
+});
+
+test('editing or deleting an unknown bus is a 404', async () => {
+  const admin = await loginAs(app, { isAdmin: true });
+  for (const id of ['507f1f77bcf86cd799439011', 'not-an-id']) {
+    await admin.put(`/api/bus/${id}`).send(validBus).expect(404);
+    await admin.delete(`/api/bus/${id}`).expect(404);
+  }
+});
+
+test('only admins can read contact messages, newest first', async () => {
+  for (const text of ['first', 'second', 'third']) await Contact.create({ ...message, message: text });
+  await request(app).get('/api/form/contact').expect(401);
+  await (await loginAs(app)).get('/api/form/contact').expect(403);
+
+  const admin = await loginAs(app, { email: 'admin@example.com', isAdmin: true });
+  const res = await admin.get('/api/form/contact?limit=2').expect(200);
+  assert.deepEqual(res.body.map((contact) => contact.message), ['third', 'second']);
+  assert.equal(res.headers['x-total-count'], '3');
+  assert.ok(Math.abs(Date.now() - new Date(res.body[0].createdAt)) < 60_000);
+});
+
+test('only admins can read the dashboard totals', async () => {
+  await request(app).get('/api/admin/stats').expect(401);
+  await (await loginAs(app)).get('/api/admin/stats').expect(403);
+
+  await Bus.create(validBus);
+  await Contact.create([message, message]);
+  const admin = await loginAs(app, { email: 'admin@example.com', isAdmin: true });
+  const res = await admin.get('/api/admin/stats').expect(200);
+  assert.deepEqual(res.body, { buses: 1, contacts: 2, users: 2 });
+});
+
+test('browsers on the admin site may send PUT and DELETE', async () => {
+  const res = await request(app).options('/api/bus/1').set('Origin', 'http://localhost:5174')
+    .set('Access-Control-Request-Method', 'DELETE').expect(204);
+  assert.match(res.headers['access-control-allow-methods'], /PUT,DELETE/);
+});
+
 test('stores a contact message and rejects bad ones', async () => {
   await request(app).post('/api/form/contact').send(message).expect(200);
   await request(app).post('/api/form/contact').send([message, message]).expect(422);

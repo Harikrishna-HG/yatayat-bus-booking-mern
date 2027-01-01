@@ -27,9 +27,4 @@ const busSchema = z.object({
   ),
 });
 
-const busListSchema = z.object({
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(100),
-});
-
-module.exports = { busSchema, busListSchema };
+module.exports = { busSchema };

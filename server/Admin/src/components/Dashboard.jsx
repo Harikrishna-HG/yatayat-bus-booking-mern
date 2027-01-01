@@ -3,6 +3,9 @@ import Sidebar from './Sidebar';
 import PassengerTable from './PassengerTable';
 import BookingTable from './BookingTable';
 import BusCard  from './BusCard';
+import BusTable from './BusTable';
+import ContactInfo from './ContactInfo';
+import Overview from './Overview';
 
 const Dashboard = ({ img, onSignOut, onSessionExpired }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -51,54 +54,13 @@ const Dashboard = ({ img, onSignOut, onSessionExpired }) => {
         <main className="flex-1 p-4 md:p-6 overflow-y-auto">
           {/* Conditional Rendering based on activeTab */}
           {activeTab === 'dashboard' && (
-            <div className="grid grid-cols-1 gap-4 md:gap-6 md:grid-cols-3">
-              <div className="p-4 bg-white shadow-md rounded-lg border-l-4 border-green-500">
-                <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">Booking</h2>
-                <p className="text-gray-500 text-sm md:text-base">Total Booking: 0</p>
-                <a href="#" className="text-green-500 hover:underline text-sm md:text-base">
-                  View More →
-                </a>
-              </div>
-              <div className="p-4 bg-white shadow-md rounded-lg border-l-4 border-blue-500">
-                <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">Buses</h2>
-                <p className="text-gray-500 text-sm md:text-base">Total Buses: 0</p>
-                <a href="#" className="text-blue-500 hover:underline text-sm md:text-base">
-                  View More →
-                </a>
-              </div>
-              <div className="p-4 bg-white shadow-md rounded-lg border-l-4 border-purple-500">
-                <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">Routes</h2>
-                <p className="text-gray-500 text-sm md:text-base">Total Routes: 0</p>
-                <a href="#" className="text-purple-500 hover:underline text-sm md:text-base">
-                  View More →
-                </a>
-              </div>
-              <div className="p-4 bg-white shadow-md rounded-lg border-l-4 border-purple-500">
-                <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">Passengers</h2>
-                <p className="text-gray-500 text-sm md:text-base">Total Passengers: 0</p>
-                <a href="#" className="text-purple-500 hover:underline text-sm md:text-base">
-                  View More →
-                </a>
-              </div>
-              <div className="p-4 bg-white shadow-md rounded-lg border-l-4 border-green-500">
-                <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">Contact Information</h2>
-                <p className="text-gray-500 text-sm md:text-base">Total contact: 0</p>
-                <a href="#" className="text-blue-500 hover:underline text-sm md:text-base">
-                  View More →
-                </a>
-              </div>
-              <div className="p-4 bg-white shadow-md rounded-lg border-l-4 border-blue-500">
-                <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">User Information</h2>
-                <p className="text-gray-500 text-sm md:text-base">Total User: 0</p>
-                <a href="#" className="text-blue-500 hover:underline text-sm md:text-base">
-                  View More →
-                </a>
-              </div>
-            </div>
+            <Overview setActiveTab={setActiveTab} onSessionExpired={onSessionExpired} />
           )}
 
           {activeTab === 'passengers' && <PassengerTable />}
           {activeTab === 'booking' && <BookingTable />}
+          {activeTab === 'buses' && <BusTable onSessionExpired={onSessionExpired} />}
+          {activeTab === 'contacts' && <ContactInfo onSessionExpired={onSessionExpired} />}
           {activeTab === 'addbuses' && <BusCard onSessionExpired={onSessionExpired} />}
         </main>
       </div>

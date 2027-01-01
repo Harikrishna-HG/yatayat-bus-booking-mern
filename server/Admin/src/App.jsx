@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import Dashboard from './components/Dashboard';
 import Login from './components/Login';
@@ -40,10 +40,10 @@ function App() {
     }
   };
 
-  const handleSessionExpired = () => {
+  const handleSessionExpired = useCallback(() => {
     setNotice('Your session has expired. Please log in again.');
     setUser(null);
-  };
+  }, []);
 
   if (checking) return <p className="p-8 text-center">Loading...</p>;
   if (!user?.isAdmin) return <Login notice={notice} onLogin={handleLogin} />;
