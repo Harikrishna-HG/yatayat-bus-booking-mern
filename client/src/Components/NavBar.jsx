@@ -1,107 +1,91 @@
-import React from "react";
-import "@fortawesome/fontawesome-free/css/all.min.css";
-import { Link } from "react-router-dom";
-import image from "../assets/vehicle.png"; // adjust the path if needed
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import logo from '../assets/vehicle.png';
+import { useSession } from '../session';
+import ExpandableSearch from './ExpandableSearch';
+import Icon from './Icon';
 
-const NavBar = ({ isDarkMode, toggleDarkMode, toggleMenu, isMenuOpen, user }) => {
-  const session = user ? { to: "/loginout", label: "Logout" } : { to: "/login", label: "Login" };
+const LINKS = [['/booknow', 'Find a bus'], ['/about', 'About'], ['/faq', 'FAQ'], ['/contact', 'Contact']];
+
+const linkClass = ({ isActive }) =>
+  `block rounded-xl px-3 py-2.5 font-medium transition-colors hover:bg-brand-soft ${isActive ? 'text-link' : 'text-ink'}`;
+
+const NavBar = ({ isDarkMode, toggleDarkMode }) => {
+  const { user } = useSession();
+  const location = useLocation();
+  const [open, setOpen] = useState(null); // 'menu', 'search' or null
+  const headerRef = useRef(null);
+
+  useEffect(() => setOpen(null), [location]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOutside = (event) => !headerRef.current.contains(event.target) && setOpen(null);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [open]);
+
+  const account = user
+    ? [['/mybookings', 'My bookings'], ['/profile', 'Profile'], ['/loginout', 'Log out']]
+    : [['/login', 'Log in'], ['/signup', 'Sign up']];
+  // These pages have their own search.
+  const hasSearch = !['/', '/booknow'].includes(location.pathname);
 
   return (
-    <>
-                  <hr className={`border-t-4 ${isDarkMode ? "border-white" : "border-purple-700"} w-full`} />
-
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 p-5 shadow-lg h-auto ${
-        isDarkMode ? "bg-purple-700" : "bg-white"
-      } transition-colors duration-300`}
-    >
-      <div className="container mx-auto flex flex-wrap items-center justify-between">
-        <div className="flex items-center flex-shrink-0">
-          <img src={image} alt="YataYat Logo" className="h-8 w-8 mr-2" />
-          <span className="font-semibold text-xl tracking-tight">YataYat</span>
-        </div>
-
-        <div
-          className={`w-full md:flex md:items-center md:w-auto ${
-            isMenuOpen ? "block" : "hidden"
-          }`}
-        >
-          <nav className={`md:flex ${isMenuOpen ? "block" : "hidden"}`}>
-         <Link to="/" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
-           Home
-         </Link>
-         <Link to="/about" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">About
-         </Link>
-         <Link to="/services" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
-           Services
-         </Link>
-         <Link to="/contact" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
-           Contact
-         </Link>
-         <Link to="/pages" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
-           Pages
-         </Link>
-         <Link to="/faq" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
-           FAQs
-         </Link>
-         {user && (
-           <Link to="/mybookings" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
-             My Bookings
-           </Link>
-         )}
-         <Link to="/booknow" className="hover:text-gray-800 text-center block md:hidden mt-4 mx-2">
-           Book Now
-         </Link>
-         <Link to={session.to} className="hover:text-gray-800 text-center block md:hidden mt-4 mx-2">
-           {session.label}
-         </Link>
-        
-        </nav>
-        </div>
-
-        <div className="md:flex items-center">
-          <Link
-            to="/booknow"
-            className={`md:block p-2 rounded hidden hover:bg-purple-700 hover:border hover:text-white ${
-              isDarkMode ? "bg-white text-purple-700" : "bg-purple-700 text-white"
-            }`}
-          >
-            Book Now
+    <header ref={headerRef} className="no-print sticky top-0 z-40 px-2 pt-2 sm:px-4 sm:pt-3">
+      <a href="#main" className="btn-brand absolute left-4 top-3 z-10 -translate-y-24 focus:translate-y-0">Skip to content</a>
+      <div className="glass mx-auto max-w-6xl px-3 sm:px-4">
+        <div className="flex min-h-[60px] items-center gap-2">
+          <Link to="/" className="mr-auto flex items-center gap-2.5 rounded-xl px-1 py-2 text-xl font-bold tracking-tight">
+            <img src={logo} alt="" width="32" height="32" className="h-8 w-8" />
+            Yatayat
           </Link>
-          
-          <button onClick={toggleDarkMode} aria-label="Toggle dark mode" className="ml-4 p-2 rounded hover:bg-gray-200">
-            <i className={`fas ${isDarkMode ? "fa-sun" : "fa-moon"}`}></i>
-          </button>
-          
-          <Link
-            to={session.to}
-            className={`ml-4 px-4 py-2 rounded shadow-sm hover:bg-purple-700 hover:border hover:text-white ${
-              isDarkMode ? "bg-white text-purple-700" : "bg-purple-700 text-white"
-            } hidden md:block`}
-          >
-            {session.label}
-          </Link>
-        </div>
 
-        <div className="block md:hidden">
-          <button onClick={toggleMenu} aria-label="Toggle menu" aria-expanded={isMenuOpen} className="flex items-center px-3 py-2 border rounded text-white border-white">
-            <svg
-              className={`h-3 w-3 ${
-                isDarkMode ? "fill-white bg-purple-700" : "fill-purple-700 bg-white"
-              }`}
-              viewBox="0 0 20 20"
+          <nav aria-label="Main" className="hidden items-center lg:flex">
+            {[...LINKS, ...account].map(([to, label]) => (
+              <NavLink key={to} to={to} className={linkClass}>{label}</NavLink>
+            ))}
+          </nav>
+
+          {hasSearch && (
+            <button
+              type="button" aria-expanded={open === 'search'} onClick={() => setOpen(open === 'search' ? null : 'search')}
+              aria-label="Search buses" className="btn h-11 w-11 px-0 hover:bg-brand-soft"
             >
-              <path d="M0 3h20v2H0zm0 6h20v2H0zm0 6h20v2H0z" />
-            </svg>
+              <Icon name={open === 'search' ? 'xmark' : 'magnifying-glass'} />
+            </button>
+          )}
+          <button
+            type="button" onClick={toggleDarkMode} aria-label={isDarkMode ? 'Use light colours' : 'Use dark colours'}
+            className="btn h-11 w-11 px-0 hover:bg-brand-soft"
+          >
+            <Icon name={isDarkMode ? 'sun' : 'moon'} />
           </button>
+          <button
+            type="button" aria-expanded={open === 'menu'} aria-controls="mobile-menu" aria-label="Menu"
+            onClick={() => setOpen(open === 'menu' ? null : 'menu')} className="btn h-11 w-11 px-0 hover:bg-brand-soft lg:hidden"
+          >
+            <Icon name={open === 'menu' ? 'xmark' : 'bars'} />
+          </button>
+        </div>
+
+        <div id="mobile-menu" className="expander lg:hidden" data-open={open === 'menu'}>
+          <nav aria-label="Mobile">
+            <div className="grid gap-1 border-t border-line py-3">
+              {[...LINKS, ...account].map(([to, label]) => (
+                <NavLink key={to} to={to} className={linkClass}>{label}</NavLink>
+              ))}
+            </div>
+          </nav>
         </div>
       </div>
-    </header>
-    <hr className={`border-t-4 ${isDarkMode ? "border-white" : "border-purple-700"} w-full`} />
 
-    </>
+      {hasSearch && open === 'search' && (
+        <div className="glide-in mx-auto mt-2 max-w-6xl">
+          <ExpandableSearch summary="Where do you want to go?" isOpen setIsOpen={() => setOpen(null)} />
+        </div>
+      )}
+    </header>
   );
 };
 
 export default NavBar;
-

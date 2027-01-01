@@ -1,19 +1,26 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
 import { api } from '../api';
+import { useSession } from '../session';
+import LoadState from './LoadState';
+import { PageSkeleton } from './Skeletons';
 
-const Logout = ({ onLogout }) => {
+const Logout = () => {
   const navigate = useNavigate();
+  const { changeUser } = useSession();
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     api('/api/auth/logout', { method: 'POST' })
-      .then(() => onLogout())
-      .catch((error) => toast.error(error.message, { toastId: 'logout' }))
-      .finally(() => navigate('/', { replace: true }));
-  }, [navigate, onLogout]);
+      .then(() => {
+        changeUser(null);
+        navigate('/', { replace: true });
+      })
+      // Stay signed in on screen, because the session cookie is still there.
+      .catch(setError);
+  }, [changeUser, navigate]);
 
-  return <p className="pt-32 pb-20 text-center">Logging out...</p>;
+  return error ? <div className="page"><LoadState error={error} onRetry={() => window.location.reload()} /></div> : <PageSkeleton />;
 };
 
 export default Logout;

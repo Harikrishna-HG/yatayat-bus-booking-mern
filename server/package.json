@@ -5,11 +5,14 @@
   "main": "server.js",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
+    "lint": "eslint .",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "db:indexes": "node scripts/db-indexes.js",
+    "db:migrate": "node scripts/db-migrate.js",
     "admin:grant": "node scripts/set-admin.js",
-    "admin:revoke": "node scripts/set-admin.js --revoke"
+    "admin:revoke": "node scripts/set-admin.js --revoke",
+    "mfa:reset": "node scripts/reset-mfa.js"
   },
   "keywords": [],
   "author": "",
@@ -24,9 +27,15 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.14.2",
+    "nodemailer": "^11.4.1",
+    "pdfkit": "^0.22.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
     "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.15",
     "supertest": "^7.3.2"

@@ -1,61 +1,52 @@
-import React from 'react';
-import { api } from '../api';
-import { useAction } from '../useAction';
+import { useCallback } from 'react';
+import { BOOKING_STATUS, longDate, rupees } from '../format';
+import { go, linkTo } from '../navigation';
 import { usePagedList } from '../usePagedList';
-import ConfirmButton from './ConfirmButton';
-import DataTable from './DataTable';
-import ListStatus from './ListStatus';
-import Pager from './Pager';
+import Badge from './Badge';
+import PagedTable from './PagedTable';
+import PageHead from './PageHead';
+import SearchBox from './SearchBox';
+import Tabs from './Tabs';
 
-const STATUS = {
-  confirmed: { label: 'Confirmed', color: 'text-green-600' },
-  pending: { label: 'Pending', color: 'text-yellow-600' },
-  cancelled: { label: 'Cancelled', color: 'text-red-600' },
-};
+const VIEWS = [
+  { id: '', label: 'All' }, { id: 'confirmed', label: 'Confirmed' }, { id: 'unpaid', label: 'Waiting for payment' },
+  { id: 'cancelled', label: 'Cancelled' }, { id: 'lapsed', label: 'Not paid' },
+];
 
-const BookingTable = ({ onSessionExpired }) => {
-  const { items: bookings, total, loading, error, page, pageCount, setPage, reload } =
-    usePagedList('/api/admin/bookings', onSessionExpired);
-  const { run, isBusy, error: actionError } = useAction(onSessionExpired);
+const COLUMNS = [
+  { title: 'Booking', render: (booking) => <a href={linkTo(`bookings/${booking._id}`)} className="text-action">{booking.reference ?? booking._id.slice(-8).toUpperCase()}</a> },
+  { title: 'Passenger', render: (booking) => <><span className="block font-medium">{booking.passengerName}</span><span className="text-muted">{booking.phone}</span></> },
+  { title: 'Trip', render: (booking) => <><span className="block">{booking.from} to {booking.to}</span><span className="text-muted">{longDate(booking.date)}, {booking.time}</span></> },
+  { title: 'Bus', render: (booking) => booking.busnumber },
+  { title: 'Seats', render: (booking) => booking.seats.join(', ') },
+  { title: 'Total', align: 'right', render: (booking) => rupees(booking.totalPrice) },
+  { title: 'Status', render: (booking) => <Badge {...BOOKING_STATUS[booking.status]} /> },
+];
 
-  const cancel = async (id) => {
-    if (await run(() => api(`/api/bookings/${id}/cancel`, { method: 'POST' }))) reload();
-  };
+// The filters are part of the address, so a filtered list can be shared and Back returns to it.
+const BookingTable = ({ params }) => {
+  const filters = { status: params.get('status') ?? '', search: params.get('search') ?? '', date: params.get('date') ?? '' };
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
+  const list = usePagedList(`/api/admin/bookings?${query}`);
 
-  const columns = [
-    { title: 'ID', render: (booking) => booking._id.slice(-8).toUpperCase() },
-    { title: 'Name', render: (booking) => booking.passengerName },
-    { title: 'Trip', render: (booking) => `${booking.from} to ${booking.to}` },
-    { title: 'Date Booked', render: (booking) => new Date(booking.createdAt).toLocaleDateString() },
-    { title: 'Departure Time', render: (booking) => `${booking.date} ${booking.time}` },
-    { title: 'Seats', render: (booking) => booking.seats.join(', ') },
-    { title: 'Total', render: (booking) => `Rs. ${booking.totalPrice}` },
-    {
-      title: 'Booking Status',
-      render: (booking) => <span className={STATUS[booking.status].color}>{STATUS[booking.status].label}</span>,
-    },
-    {
-      title: 'Actions',
-      render: (booking) => booking.status !== 'cancelled' && (
-        <ConfirmButton
-          label="Cancel"
-          question="Cancel this booking?"
-          confirmLabel="Yes, cancel it"
-          description={`Cancel booking ${booking._id.slice(-8).toUpperCase()}`}
-          onConfirm={() => cancel(booking._id)}
-          disabled={isBusy}
-        />
-      ),
-    },
-  ];
+  const change = useCallback((name, value) => {
+    const next = new URLSearchParams(query);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    go(`bookings?${next}`);
+  }, [query]);
+  const handleSearch = useCallback((value) => change('search', value), [change]);
 
   return (
-    <div>
-      <h2 className="text-lg font-semibold text-gray-700 mb-4">Bookings ({total})</h2>
-      <ListStatus loading={loading} error={error || actionError} isEmpty={bookings.length === 0} emptyText="No bookings yet." />
-      {bookings.length > 0 && <DataTable columns={columns} rows={bookings} />}
-      <Pager page={page} pageCount={pageCount} setPage={setPage} disabled={loading} />
-    </div>
+    <>
+      <PageHead title="Bookings" intro={list.isReady ? `${list.total} found` : undefined}>
+        <SearchBox label="Name, phone or reference" value={filters.search} onSearch={handleSearch} />
+        <input type="date" aria-label="Day of travel" value={filters.date} onChange={(event) => change('date', event.target.value)} className="field w-auto" />
+      </PageHead>
+      <Tabs label="Status" tabs={VIEWS} active={filters.status} onChange={(value) => change('status', value)}>
+        <PagedTable list={list} label="Bookings" columns={COLUMNS} emptyText="No bookings match." />
+      </Tabs>
+    </>
   );
 };
 

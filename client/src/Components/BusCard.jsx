@@ -1,70 +1,43 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { plural, rupees } from '../format';
+import { useApi } from '../useApi';
+import LoadState from './LoadState';
+import Rating from './Rating';
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 24;
 
+// Every bus on the platform.
 const BusCard = () => {
-  const [buses, setBuses] = useState([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [buses, setBuses] = useState([]);
+  const { data, headers, loading, error, reload } = useApi(`/api/bus?page=${page}&limit=${PAGE_SIZE}`);
+  const total = Number(headers?.get('X-Total-Count') ?? 0);
 
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError('');
+    if (data) setBuses((previous) => [...new Map([...previous, ...data].map((bus) => [bus._id, bus])).values()]);
+  }, [data]);
 
-    api(`/api/bus?page=${page}&limit=${PAGE_SIZE}`, { signal: controller.signal })
-      .then(({ data, headers }) => {
-        setBuses((previous) => (page === 1 ? data : [...previous, ...data]));
-        setTotal(Number(headers.get('X-Total-Count')) || 0);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setError('Failed to fetch data');
-        setLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [page]);
-
+  const shown = buses.filter((bus) => bus.status !== 'retired');
   return (
-    <div className="flex flex-wrap pt-24 mb-8 px-2">
-      {buses.length > 0 && (
-        <div className="w-full  p-5">
-          {buses.map((bus) => (
-            <div key={bus._id} className="p-4 border rounded shadow-sm bg-white mb-4">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="text-lg font-semibold text-purple-700">Bus Number: {bus.busnumber}</h3>
-                  <p className='text-purple-700'>Type: {bus.bustype}</p>
-                  <p className='text-purple-700'>Category: {bus.category}</p>
-                  <p className='text-purple-700'>Price: {bus.price}</p>
-                  <p className='text-purple-700'>Contact: {bus.contact}</p>
-                  <p className='text-purple-700'>Available Seats: {bus.seats}</p>
-                </div>
-                <Link to="/booknow" className="px-4 py-2 bg-purple-700 text-white rounded hover:border hover:bg-white hover:text-purple-700">
-                  Book Now
-                </Link>
-              </div>
-            </div>
-          ))}
-          {!loading && !error && buses.length < total && (
-            <button
-              onClick={() => setPage(page + 1)}
-              className="w-full p-2 bg-white text-purple-700 border rounded"
-            >
-              Load more
-            </button>
-          )}
-        </div>
+    <div className="page">
+      <h1 className="mb-6 text-2xl sm:text-3xl">Our buses</h1>
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map((bus) => (
+          <li key={bus._id} className="card flex flex-col p-5 transition-shadow duration-300 hover:shadow-lift">
+            <h2 className="text-lg">{bus.name || bus.busnumber}</h2>
+            <p className="mb-3 text-sm text-muted">{[bus.name && bus.busnumber, bus.category, bus.bustype].filter(Boolean).join(', ')}</p>
+            <Rating rating={bus.rating ?? 0} count={bus.ratingCount ?? 0} />
+            <p className="mt-3 text-sm">{plural(bus.seats, 'seat')}, usually {rupees(bus.price)}</p>
+            <Link to={`/bus/${bus._id}`} className="btn-plain mt-4 self-start">See this bus<span className="sr-only">: {bus.name || bus.busnumber}</span></Link>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4"><LoadState loading={loading} error={error} onRetry={reload} /></div>
+      {!loading && !error && shown.length === 0 && <p className="card p-6 text-muted">No buses have been added yet.</p>}
+      {!loading && !error && page * PAGE_SIZE < total && (
+        <button type="button" onClick={() => setPage(page + 1)} className="btn-plain mx-auto mt-6 flex">Show more</button>
       )}
-      {loading && <p role="status">Loading...</p>}
-      {error && <p role="alert" className="text-red-500">{error}</p>}
-      {!loading && !error && buses.length === 0 && <p>No buses available.</p>}
     </div>
   );
 };

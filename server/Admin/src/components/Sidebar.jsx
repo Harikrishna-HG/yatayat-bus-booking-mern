@@ -1,84 +1,55 @@
-import React from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { linkTo } from '../navigation';
+import { useSession } from '../session';
+import Icon from './Icon';
 
-const Sidebar = ({ isSidebarOpen, setIsSidebarOpen, setActiveTab }) => {
+const GROUPS = [
+  { title: 'Today', links: [['overview', 'Overview', 'chart-line'], ['bookings', 'Bookings', 'ticket'], ['trips', 'Trips', 'calendar-days'], ['tickets', 'Check tickets', 'qrcode']] },
+  { title: 'Fleet', links: [['buses', 'Buses', 'bus'], ['routes', 'Routes', 'route'], ['reviews', 'Reviews', 'star']] },
+  { title: 'Money', links: [['payments', 'Payments', 'credit-card'], ['refunds', 'Refunds', 'rotate-left']] },
+  { title: 'Platform', adminOnly: true, links: [['users', 'Users', 'users'], ['companies', 'Bus companies', 'building'], ['messages', 'Messages', 'envelope'], ['settings', 'Settings', 'gear'], ['activity', 'Activity log', 'clock-rotate-left']] },
+  { title: 'You', links: [['account', 'Your account', 'user']] },
+];
+
+// The menu. A marker slides to the page that is open.
+const Sidebar = ({ page }) => {
+  const { isAdmin } = useSession();
+  const navRef = useRef(null);
+  const [marker, setMarker] = useState(null);
+
+  useLayoutEffect(() => {
+    const link = navRef.current.querySelector('[aria-current="page"]');
+    setMarker(link ? { top: link.offsetTop, height: link.offsetHeight } : null);
+  }, [page, isAdmin]);
+
   return (
-    <div
-      className={`flex flex-col h-full p-4 bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-lg transition-transform duration-300 ease-in-out ${
-        isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-      } md:translate-x-0`}
-    >
-      {/* Close button for mobile */}
-      <button
-        onClick={() => setIsSidebarOpen(false)}
-        className="text-2xl self-end mb-4 md:hidden"
-      >
-        ✕
-      </button>
-      <h1 className="text-3xl font-bold mb-4">
-        YataYat
-      </h1>
-      <nav className="flex-grow">
-        <ul className="space-y-2">
-          <li>
-            <a
-              href="#"
-              onClick={() => setActiveTab('dashboard')}
-              className="block py-2 px-4 hover:bg-blue-600 rounded"
-            >
-              Dashboard
-            </a>
-          </li>
-          <li>
-            <a
-              href="#"
-              onClick={() => setActiveTab('passengers')}
-              className="block py-2 px-4 hover:bg-blue-600 rounded"
-            >
-              Passengers
-            </a>
-          </li>
-          <li>
-            <a href="#"
-              onClick={() => setActiveTab('booking')}
-              className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Booking
-            </a>
-          </li>
-          <li>
-            <a href="#" onClick={() => setActiveTab('routes')} className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Routes
-            </a>
-          </li>
-          <li>
-            <a href="#" onClick={() => setActiveTab('trips')} className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Trips
-            </a>
-          </li>
-          <li>
-            <a href="#" onClick={() => setActiveTab('buses')} className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Buses
-            </a>
-          </li>
-          <li>
-            <a href="#" onClick={() => setActiveTab('seats')} className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Seats
-            </a>
-          </li>
-          <li>
-            <a href="#"   onClick={() => setActiveTab('addbuses')} className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Add Buses
-            </a>
-          </li>
-          <li>
-            <a href="#" onClick={() => setActiveTab('contacts')} className="block py-2 px-4 hover:bg-blue-600 rounded">
-              Contact Messages
-            </a>
-          </li>
-        </ul>
-      </nav>
-    </div>
+    <nav ref={navRef} aria-label="Main" className="relative space-y-5">
+      {marker && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 rounded-xl bg-brand shadow-soft transition-[transform,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ height: marker.height, transform: `translateY(${marker.top}px)` }}
+        />
+      )}
+      {GROUPS.filter(({ adminOnly }) => isAdmin || !adminOnly).map(({ title, links }) => (
+        <div key={title}>
+          <h2 className="mb-1 px-3 text-xs font-semibold tracking-normal text-muted">{title}</h2>
+          <ul>
+            {links.map(([id, label, icon]) => (
+              <li key={id}>
+                <a
+                  href={linkTo(id)} aria-current={id === page ? 'page' : undefined}
+                  className={`relative flex min-h-[40px] items-center gap-3 rounded-xl px-3 font-medium transition-colors duration-300 ${id === page ? 'text-white' : 'text-ink hover:bg-brand-soft'}`}
+                >
+                  <Icon name={icon} />{label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
   );
 };
 
 export default Sidebar;
-

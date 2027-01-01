@@ -1,18 +1,8 @@
 const { z } = require('zod');
+const { text, optionalText, number, list, id, search } = require('./common');
+const { TEMPLATES } = require('../utils/seat-layout');
 
-const text = (label) =>
-  z
-    .string({ error: `${label} is required` })
-    .trim()
-    .min(1, `${label} is required`)
-    .max(100, `${label} must be at most 100 characters long`);
-
-// HTML forms send numbers as strings. An empty string must not become 0.
-const number = (label) =>
-  z.preprocess(
-    (value) => (typeof value === 'string' ? (value.trim() === '' ? undefined : Number(value)) : value),
-    z.number({ error: `${label} must be a number` }),
-  );
+const seatNumber = z.number().int().min(1).max(200);
 
 const busSchema = z.object({
   busnumber: text('Bus number'),
@@ -25,6 +15,27 @@ const busSchema = z.object({
   seats: number('Seats').pipe(
     z.number().int('Seats must be a whole number').min(0, 'Seats cannot be negative').max(200, 'Seats is too high'),
   ),
+  name: optionalText('Name'),
+  // Only admins can choose the company. For bus company staff it is always their own.
+  operator: id('bus company').nullable().optional(),
+  template: z.enum([...TEMPLATES, 'custom']).optional(),
+  // Only for the custom template: rows of seat numbers, with null for a gap.
+  decks: z
+    .array(
+      z.object({
+        name: text('Deck name', 30),
+        rows: z.array(z.array(seatNumber.nullable()).min(1).max(8)).min(1).max(40),
+      }),
+    )
+    .min(1)
+    .max(2)
+    .optional(),
+  disabledSeats: z.array(seatNumber).max(200).optional(),
+  amenities: list('Amenity').optional(),
+  images: z.array(z.url({ protocol: /^https$/, error: 'Image links must start with https://' }).max(500)).max(8).optional(),
+  status: z.enum(['active', 'maintenance', 'retired']).optional(),
 });
 
-module.exports = { busSchema };
+const busFilterSchema = z.object({ search });
+
+module.exports = { busSchema, busFilterSchema };

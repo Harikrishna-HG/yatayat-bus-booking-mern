@@ -1,14 +1,17 @@
 const express = require('express');
 const router = express.Router();
-const { searchTrips, getTrip, addTrip, removeTrip } = require('../controller/trip-controller');
-const { requireAdmin } = require('../middlewares/auth-middleware');
+const trips = require('../controller/trip-controller');
+const { requireStaff } = require('../middlewares/auth-middleware');
 const validate = require('../middlewares/validate-middleware');
 const asyncHandler = require('../utils/async-handler');
-const { tripSchema } = require('../validators/booking-validator');
+const { tripSchema, tripUpdateSchema } = require('../validators/booking-validator');
 
-router.get('/', asyncHandler(searchTrips));
-router.get('/:id', asyncHandler(getTrip));
-router.post('/', requireAdmin, validate(tripSchema), asyncHandler(addTrip));
-router.post('/:id/cancel', requireAdmin, asyncHandler(removeTrip));
+router.get('/', asyncHandler(trips.searchTrips));
+router.get('/:id', asyncHandler(trips.getTrip));
+
+// Admins can change any trip, bus company staff only their own
+router.post('/', requireStaff, validate(tripSchema), asyncHandler(trips.addTrip));
+router.put('/:id', requireStaff, validate(tripUpdateSchema), asyncHandler(trips.editTrip));
+router.post('/:id/cancel', requireStaff, asyncHandler(trips.removeTrip));
 
 module.exports = router;

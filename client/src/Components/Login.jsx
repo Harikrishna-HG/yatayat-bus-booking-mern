@@ -1,140 +1,47 @@
-import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom'; // Import the hook for navigation
-import googleLogo from '../assets/google-icon.svg'; 
-import microsoftLogo from '../assets/microsoft-icon.svg';
-import loginImage from '../assets/img5.jpg'; 
-import { toast } from 'react-toastify';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { useSession } from '../session';
+import { useForm } from '../useForm';
+import AuthCard from './AuthCard';
+import Field from './Field';
+import Notice from './Notice';
 
-
-
-const Login = ({ isDarkMode, onLogin }) => {
-  const [isLoading, setIsLoading] = useState(false);
-  const navigate = useNavigate(); // Use the hook for navigation
+const Login = () => {
+  const navigate = useNavigate();
   const location = useLocation();
-  const [user, setUser] = useState({  
-    email: '',
-    password: '',
+  const { changeUser } = useSession();
+  const [needsCode, setNeedsCode] = useState(false);
+
+  const form = useForm({ email: '', password: '', code: '' }, async ({ email, password, code }) => {
+    try {
+      const { data } = await api('/api/auth/login', { method: 'POST', body: { email, password, ...(needsCode && { code }) } });
+      changeUser(data.user);
+      // Go back to the page that asked for a login, if there was one.
+      navigate(location.state?.from ?? '/', { replace: true });
+    } catch (error) {
+      if (error.details === 'MFA_REQUIRED' && !needsCode) return setNeedsCode(true);
+      throw error;
+    }
   });
 
-  const handleInput = (e) => {
-    let name = e.target.name;
-    let value = e.target.value;
-
-    setUser({
-      ...user,
-      [name]: value,
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-
-    try {
-      const { data } = await api('/api/auth/login', { method: 'POST', body: user });
-      onLogin(data.user);
-      toast.success("Login Successful");
-      // Go back to the page that asked for a login, if there was one.
-      navigate(location.state?.from ?? "/");
-    } catch (error) {
-      toast.error(error.message);
-      setIsLoading(false);
-    }
-  };
-
-  const handleSignupClick = () => {
-    navigate('/signup', { state: location.state }); // Navigate to the signup page
-  };
-
   return (
-    <div>
-          
-      <section className={`min-h-screen flex items-center justify-center ${isDarkMode ? "bg-purple-700" : "bg-white"}`}>
-        <div className="flex flex-col md:flex-row items-center justify-center w-full max-w-4xl">
-          
-          {/* Left Section (Image) */}
-          <div className="md:w-1/2 p-4 m-4">
-            <img
-              className="rounded-xl shadow-xl w-full h-auto"
-              src={loginImage}
-              alt="Login Illustration"
-            />
-          </div>
-
-          {/* Right Section (Login Form) */}
-          <div className={`md:w-1/2 p-6 md:pl-12 bg-white rounded-lg shadow-lg text-purple-700 ${isDarkMode ? "bg-purple-700" : "bg-white"}`}>
-            <h2 className="text-2xl font-bold mb-6 text-center">
-              Login Form
-            </h2>
-            <form onSubmit={handleSubmit}>
-              <div className="mb-4">
-                <label htmlFor="login-email" className="block mb-2 text-purple-700">Email:</label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  placeholder="Enter your email"
-                  name="email"
-                  value={user.email}
-                  onChange={handleInput}
-                  autoComplete='off'
-                  className="w-full px-4 py-2 rounded-md border border-gray-300"
-                />
-              </div>
-
-              <div className="mb-4">
-                <label htmlFor="login-password" className="block mb-2 text-purple-700">Password:</label>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  placeholder="Enter your password"
-                  name="password"
-                  value={user.password}
-                  onChange={handleInput}
-                  autoComplete='off'
-                  className="w-full px-4 py-2 rounded-md border border-gray-300"
-                />
-              </div>
-
-              <button
-                type='submit'
-                disabled={isLoading}
-                className={`w-full py-2 px-4 rounded-md text-white bg-purple-700 flex items-center justify-center mb-4`}
-              >
-                {isLoading ? (
-                  <>
-                    <svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"></svg>
-                    Logging in...
-                  </>
-                ) : (
-                  "Login"
-                )}
-              </button>
-            </form>
-            {/* Signup Button */}
-            <button
-              onClick={handleSignupClick} // Navigate to signup
-              className={`w-full py-2 px-4 rounded-md text-white bg-purple-700 flex items-center justify-center mb-4`}
-            >
-              Make a new account
-            </button>
-
-            <div className="flex items-center justify-center gap-4 mb-4">
-              <button className="flex items-center justify-center w-full px-4 py-2 border rounded-md">
-                <img src={googleLogo} alt="Google Logo" className="w-6 h-6 mr-2" />
-                Login with Google
-              </button>
-              <button className="flex items-center justify-center w-full px-4 py-2 border rounded-md">
-                <img src={microsoftLogo} alt="Microsoft Logo" className="w-6 h-6 mr-2" />
-                Login with Microsoft
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+    <AuthCard title="Log in" intro={location.state?.from ? 'Log in to go on with your booking.' : undefined}>
+      <form onSubmit={form.handleSubmit} className="space-y-4">
+        {location.state?.notice && !form.error && <Notice tone="good">{location.state.notice}</Notice>}
+        {form.error && <Notice tone="bad">{form.error}</Notice>}
+        <Field label="Email" type="email" required autoComplete="email" {...form.field('email')} />
+        <Field label="Password" type="password" required autoComplete="current-password" {...form.field('password')} />
+        {needsCode && (
+          <Field label="Code from your authenticator app" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoFocus autoComplete="one-time-code" {...form.field('code')} />
+        )}
+        <button type="submit" disabled={form.isBusy} className="btn-primary w-full">{form.isBusy ? 'Logging in' : 'Log in'}</button>
+      </form>
+      <p className="mt-5 flex flex-wrap justify-between gap-3 text-sm">
+        <Link to="/forgot-password" className="inline-link">Forgot your password?</Link>
+        <Link to="/signup" state={location.state} className="inline-link">Create an account</Link>
+      </p>
+    </AuthCard>
   );
 };
 

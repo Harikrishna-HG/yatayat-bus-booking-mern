@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const Operator = require('../models/operator-model');
 const User = require('../models/user-model');
 const HttpError = require('../utils/http-error');
 const asyncHandler = require('../utils/async-handler');
@@ -17,7 +18,10 @@ const findSessionUser = async (req) => {
     return null;
   }
   if (!mongoose.isValidObjectId(payload.userId)) return null;
-  return User.findById(payload.userId);
+  const user = await User.findById(payload.userId);
+  if (!user || user.status === 'suspended') return null;
+  // A password change or "log out everywhere" makes older sessions invalid.
+  return (payload.version ?? 0) === (user.sessionVersion ?? 0) ? user : null;
 };
 
 const requireAuth = asyncHandler(async (req, res, next) => {
@@ -35,4 +39,19 @@ const requireAdmin = [
   },
 ];
 
-module.exports = { findSessionUser, requireAuth, requireAdmin };
+// Admins, and staff of an active bus company. `req.scope` limits every query to what they may see.
+const requireStaff = [
+  requireAuth,
+  asyncHandler(async (req, res, next) => {
+    if (req.user.isAdmin === true) {
+      req.scope = {};
+      return next();
+    }
+    const isActive = req.user.operator && (await Operator.exists({ _id: req.user.operator, status: 'active' }));
+    if (!isActive) throw new HttpError(403, 'Staff access required');
+    req.scope = { operator: req.user.operator };
+    next();
+  }),
+];
+
+module.exports = { findSessionUser, requireAuth, requireAdmin, requireStaff };

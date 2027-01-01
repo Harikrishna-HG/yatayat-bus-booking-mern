@@ -5,9 +5,9 @@ const COOKIE_NAME = 'yatayat_session';
 const ALGORITHM = 'HS256';
 
 // The token only identifies the user. Roles are always read from the database.
-const signToken = (userId) => {
+const signToken = (userId, version = 0) => {
   const { jwtSecret, jwtExpiresIn } = getConfig();
-  return jwt.sign({ userId: String(userId) }, jwtSecret, {
+  return jwt.sign({ userId: String(userId), version }, jwtSecret, {
     algorithm: ALGORITHM,
     expiresIn: jwtExpiresIn,
   });
@@ -26,8 +26,8 @@ const cookieOptions = () => {
   };
 };
 
-const startSession = (res, userId) => {
-  const token = signToken(userId);
+const startSession = (res, user) => {
+  const token = signToken(user._id, user.sessionVersion ?? 0);
   const expires = new Date(jwt.decode(token).exp * 1000);
   res.cookie(COOKIE_NAME, token, { ...cookieOptions(), expires });
 };

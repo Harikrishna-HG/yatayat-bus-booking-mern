@@ -1,20 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import Dialog from './Dialog';
 
-// A text button that asks for confirmation before it acts.
-const ConfirmButton = ({ label, question, confirmLabel, description, onConfirm, disabled }) => {
+// A button that asks before it acts. onConfirm may return a promise.
+const ConfirmButton = ({ label, question, explanation, confirmLabel, description, onConfirm, disabled, className = 'text-action text-danger' }) => {
   const [isAsking, setIsAsking] = useState(false);
-
-  if (!isAsking) {
-    return (
-      <button
-        onClick={() => setIsAsking(true)}
-        aria-label={description}
-        className="text-red-600 hover:underline"
-      >
-        {label}
-      </button>
-    );
-  }
 
   const handleConfirm = async () => {
     await onConfirm();
@@ -22,15 +11,18 @@ const ConfirmButton = ({ label, question, confirmLabel, description, onConfirm, 
   };
 
   return (
-    <span className="whitespace-nowrap space-x-3">
-      <span>{question}</span>
-      <button onClick={handleConfirm} disabled={disabled} className="text-red-600 font-semibold hover:underline disabled:opacity-50">
-        {confirmLabel}
-      </button>
-      <button onClick={() => setIsAsking(false)} disabled={disabled} className="hover:underline disabled:opacity-50">
-        Go back
-      </button>
-    </span>
+    <>
+      <button type="button" onClick={() => setIsAsking(true)} aria-label={description} className={className}>{label}</button>
+      {isAsking && (
+        <Dialog title={question} onClose={() => setIsAsking(false)}>
+          {explanation && <p className="text-left font-normal text-muted">{explanation}</p>}
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button type="button" onClick={() => setIsAsking(false)} className="btn-plain">Go back</button>
+            <button type="button" onClick={handleConfirm} disabled={disabled} className="btn-danger">{confirmLabel}</button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 };
 

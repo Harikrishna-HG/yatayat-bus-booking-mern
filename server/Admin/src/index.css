@@ -2,3 +2,189 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --canvas: 244 247 251;
+  --surface: 255 255 255;
+  --ink: 15 23 42;
+  --muted: 71 85 105;
+  --line: 214 222 235;
+  --control: 120 134 158;
+  --brand: 30 64 175;
+  --brand-deep: 20 36 92;
+  --brand-soft: 231 238 253;
+  --link: 29 78 216;
+  --accent: 4 120 87;
+  --accent-ink: 4 106 77;
+  --accent-soft: 219 245 233;
+  --danger: 185 28 28;
+  --danger-soft: 254 232 232;
+  --warn: 146 64 14;
+  --warn-soft: 254 243 214;
+  --chart-1: 29 78 216;
+  --chart-2: 217 119 6;
+  --glass-edge: 255 255 255;
+  --glow-1: 96 148 255;
+  --glow-2: 52 211 153;
+  --glow-strength: 0.26;
+  --shade: 30 52 110;
+  --shade-strength: 0.1;
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: 11 18 36;
+  --surface: 20 29 53;
+  --ink: 232 237 247;
+  --muted: 170 182 206;
+  --line: 45 57 90;
+  --control: 122 138 172;
+  --brand: 52 94 214;
+  --brand-deep: 14 24 58;
+  --brand-soft: 31 46 88;
+  --link: 158 186 255;
+  --accent: 4 120 87;
+  --accent-ink: 94 224 170;
+  --accent-soft: 16 62 54;
+  --danger: 252 145 145;
+  --danger-soft: 74 28 38;
+  --warn: 250 204 120;
+  --warn-soft: 72 50 20;
+  --chart-1: 91 140 255;
+  --chart-2: 217 119 6;
+  --glass-edge: 130 156 220;
+  --glow-1: 60 110 255;
+  --glow-2: 16 185 129;
+  --glow-strength: 0.24;
+  --shade: 0 0 0;
+  --shade-strength: 0.45;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+  /* Ambient light: two soft glows that stay still behind every page. Plain gradients, because a
+     real blur of this size would make scrolling slow on a phone. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(55rem 38rem at 8% -6%, rgb(var(--glow-1) / var(--glow-strength)), transparent 70%),
+      radial-gradient(48rem 36rem at 104% 30%, rgb(var(--glow-2) / calc(var(--glow-strength) * 0.7)), transparent 70%),
+      radial-gradient(46rem 30rem at 40% 112%, rgb(var(--glow-1) / calc(var(--glow-strength) * 0.6)), transparent 70%);
+  }
+  h1, h2, h3 {
+    @apply font-bold tracking-tight;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-link;
+  }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-surface shadow-soft; }
+  /* Frosted glass. Used for what floats above the page: navigation, search, dialogs, tabs. */
+  .glass {
+    @apply rounded-2xl shadow-lift;
+    background: rgb(var(--surface) / 0.74);
+    border: 1px solid rgb(var(--glass-edge) / 0.45);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+  /* The page behind a dialog is darkened, which would turn clear glass grey. */
+  dialog.glass { background: rgb(var(--surface) / 0.95); }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary { @apply btn bg-accent text-white hover:brightness-110; }
+  .btn-brand { @apply btn bg-brand text-white hover:brightness-110; }
+  .btn-plain { @apply btn border border-control bg-surface text-ink hover:bg-brand-soft; }
+  .btn-danger { @apply btn border border-danger bg-surface text-danger hover:bg-danger-soft; }
+  .field {
+    @apply min-h-[44px] w-full rounded-xl border border-control bg-surface px-3 py-2 text-ink placeholder:text-muted;
+  }
+  .inline-link { @apply font-medium text-link underline underline-offset-4 hover:no-underline; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold; }
+
+  .data-table { @apply w-full text-left text-sm; }
+  .data-table th { @apply border-b border-line px-4 py-3 font-semibold text-muted; }
+  .data-table td { @apply border-b border-line px-4 py-3 align-middle; }
+  .data-table tr:last-child td { @apply border-b-0; }
+  .data-table tbody tr { @apply transition-colors hover:bg-brand-soft/50; }
+  .text-action { @apply inline-flex min-h-[32px] items-center font-semibold text-link hover:underline disabled:opacity-60; }
+
+  /* A light that sweeps over the grey shape of what is coming. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-xl bg-line;
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--surface) / 0.7), transparent);
+    animation: sweep 1.5s infinite;
+  }
+
+  /* Opens and closes smoothly to the real height of its content. */
+  .expander { @apply grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-out; }
+  .expander > * { min-height: 0; overflow: hidden; }
+  .expander[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
+  .expander[data-open='true'] > * { overflow: visible; }
+  .expander[data-open='false'] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+
+  /* It moves no further than the space at the side of a page, so nothing sticks out meanwhile. */
+  .glide-in { animation: glide-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
+
+/* A Font Awesome icon used as a stencil, so it takes the colour of the text around it. */
+.icon {
+  display: inline-block;
+  height: 1em;
+  width: 1.25em;
+  flex: none;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+}
+
+/* On a phone every row becomes a small card with its own labels. */
+@media screen and (max-width: 767px) {
+  .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .data-table, .data-table tbody { display: block; }
+  .data-table tr { display: block; padding: 0.625rem 0; border-bottom: 1px solid rgb(var(--line)); }
+  .data-table tr:last-child { border-bottom: 0; }
+  .data-table td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 1rem; border: 0; text-align: right; }
+  .data-table td::before { content: attr(data-label); flex: none; text-align: left; color: rgb(var(--muted)); }
+}
+
+@keyframes sweep { to { transform: translateX(100%); } }
+@keyframes glide-in { from { opacity: 0; transform: translateX(calc(var(--from, 1) * 1rem)); } }
+
+/* Some people cannot read text on see-through surfaces, and some browsers cannot draw them. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass { background: rgb(var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: rgb(var(--line)); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(var(--surface) / 0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  .no-print, body::before { display: none !important; }
+  .card, .glass { box-shadow: none !important; }
+  :root, .dark {
+    color-scheme: light;
+    --canvas: 255 255 255; --surface: 255 255 255; --ink: 0 0 0; --muted: 60 60 60; --line: 160 160 160;
+    --link: 0 0 0; --accent-ink: 0 0 0; --accent-soft: 255 255 255;
+  }
+}

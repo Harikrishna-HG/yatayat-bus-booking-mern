@@ -1,228 +1,168 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
-import BookingModal from './BookingModal';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { longDate, minutesBetween, plural, rupees } from '../format';
+import { useApi } from '../useApi';
+import ExpandableSearch from './ExpandableSearch';
+import Field from './Field';
+import LoadState from './LoadState';
+import SearchForm from './SearchForm';
+import { TripSkeleton } from './Skeletons';
+import Tabs from './Tabs';
+import TripCard from './TripCard';
 
-const inputClass = 'w-full text-purple-700 mt-1 p-2 border rounded focus:outline-none focus:ring-2 focus:ring-purple-600';
+const PARTS_OF_DAY = [
+  ['early', 'Before 6:00', 0, 6], ['morning', '6:00 to 12:00', 6, 12], ['afternoon', '12:00 to 18:00', 12, 18], ['night', 'After 18:00', 18, 24],
+];
+const NO_FILTERS = { maxPrice: '', departs: '', arrives: '', category: '', operator: '', amenity: '', minSeats: '' };
 
-// Today's date in Nepal, as YYYY-MM-DD. Trips are listed in Nepal time.
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
-
-const searchTrips = async (from, to, date) => {
-  const { data } = await api(`/api/trips?${new URLSearchParams({ from, to, date })}`);
-  return { title: `${from} to ${to}, ${date}`, trips: data };
+const travelTime = (trip) => (trip.arrivalAt ? minutesBetween(trip.departureAt, trip.arrivalAt) : Infinity);
+const SORTS = {
+  departure: ['Earliest departure', (a, b) => new Date(a.departureAt) - new Date(b.departureAt)],
+  price: ['Lowest price', (a, b) => a.price - b.price],
+  duration: ['Shortest journey', (a, b) => travelTime(a) - travelTime(b) || 0],
+  rating: ['Highest rated', (a, b) => (b.bus?.rating ?? 0) - (a.bus?.rating ?? 0)],
 };
 
-const BookNow = ({ user }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  // The search lives in the address, so it is still there after logging in.
-  const [params, setParams] = useSearchParams();
-  const [form, setForm] = useState({
-    from: params.get('from') ?? '',
-    to: params.get('to') ?? '',
-    date: params.get('date') ?? '',
-    returnDate: params.get('returnDate') ?? '',
-  });
-  const [tripType, setTripType] = useState(params.get('returnDate') ? 'round-trip' : 'one-way');
-  const [places, setPlaces] = useState([]);
-  const [results, setResults] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [selectedTripId, setSelectedTripId] = useState(null);
+const NEPAL_OFFSET_HOURS = 5.75;
+const nepalHour = (instant) => {
+  const date = new Date(new Date(instant).getTime() + NEPAL_OFFSET_HOURS * 3_600_000);
+  return date.getUTCHours();
+};
+const isInPart = (instant, part) => {
+  if (!part) return true;
+  if (!instant) return false;
+  const [, , from, to] = PARTS_OF_DAY.find(([id]) => id === part);
+  const hour = nepalHour(instant);
+  return hour >= from && hour < to;
+};
 
-  // Suggestions only. Searching still works if this fails.
-  useEffect(() => {
-    const controller = new AbortController();
-    api('/api/routes', { signal: controller.signal })
-      .then(({ data }) => setPlaces([...new Set(data.flatMap((route) => [route.from, route.to]))].sort()))
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+const namesOf = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-  useEffect(() => {
-    const from = params.get('from');
-    const to = params.get('to');
-    const date = params.get('date');
-    const returnDate = params.get('returnDate');
-    if (!from || !to || !date) return undefined;
+// A search covers one route on one day, so all its trips are here already. Filtering them in the
+// browser is instant and needs no further requests.
+const Results = ({ from, to, date, passengers }) => {
+  const query = new URLSearchParams({ from, to, date, passengers });
+  const { data: trips, loading, error, reload } = useApi(`/api/trips?${query}`);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState('departure');
+  const [showFilters, setShowFilters] = useState(false);
 
-    let ignore = false; // set when a newer search replaces this one
-    setLoading(true);
-    setError('');
-    Promise.all([searchTrips(from, to, date), ...(returnDate ? [searchTrips(to, from, returnDate)] : [])])
-      .then((legs) => !ignore && setResults(legs))
-      .catch((err) => {
-        if (ignore) return;
-        setResults(null);
-        setError(err.message);
-      })
-      .finally(() => !ignore && setLoading(false));
-    return () => {
-      ignore = true;
-    };
-  }, [params]);
+  const options = useMemo(() => ({
+    categories: namesOf((trips ?? []).map((trip) => trip.bus?.category)),
+    operators: namesOf((trips ?? []).map((trip) => trip.operator?.name)),
+    amenities: namesOf((trips ?? []).flatMap((trip) => trip.amenities)),
+  }), [trips]);
 
-  const handleInput = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const shown = useMemo(() => (trips ?? [])
+    .filter((trip) =>
+      (!filters.maxPrice || trip.price <= Number(filters.maxPrice)) &&
+      isInPart(trip.departureAt, filters.departs) &&
+      isInPart(trip.arrivalAt, filters.arrives) &&
+      (!filters.category || trip.bus?.category === filters.category) &&
+      (!filters.operator || trip.operator?.name === filters.operator) &&
+      (!filters.amenity || trip.amenities.includes(filters.amenity)) &&
+      (!filters.minSeats || trip.availableSeats >= Number(filters.minSeats)))
+    .sort(SORTS[sort][1]), [trips, filters, sort]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const { returnDate, ...search } = form;
-    setParams(tripType === 'round-trip' ? { ...search, returnDate } : search);
-  };
+  const handleFilter = (event) => setFilters({ ...filters, [event.target.name]: event.target.value });
+  const activeCount = Object.values(filters).filter(Boolean).length;
+  const choice = (name, label, values) => values.length > 0 && (
+    <Field as="select" label={label} name={name} value={filters[name]} onChange={handleFilter}>
+      <option value="">Any</option>
+      {values.map((value) => (Array.isArray(value)
+        ? <option key={value[0]} value={value[0]}>{value[1]}</option>
+        : <option key={value} value={value}>{value}</option>))}
+    </Field>
+  );
 
-  const handleBookNow = (tripId) => {
-    if (user) setSelectedTripId(tripId);
-    else navigate('/login', { state: { from: location.pathname + location.search } });
-  };
+  if (loading || error) return <LoadState loading={loading} error={error} onRetry={reload} skeleton={<TripSkeleton />} />;
+  if (trips.length === 0) {
+    return (
+      <div className="card p-8 text-center">
+        <h2 className="text-xl">No buses on {longDate(date)}</h2>
+        <p className="mt-2 text-muted">Nothing from {from} to {to} has {plural(Number(passengers), 'free seat')} that day. Try another day, or check the spelling of the places.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-wrap pt-24 mb-8 px-2">
-      {/* Booking Form */}
-      <div className="w-full lg:w-1/2 p-5 bg-white rounded shadow-2xl self-start">
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <datalist id="places">
-            {places.map((place) => <option key={place} value={place} />)}
-          </datalist>
-          <div>
-            <label htmlFor="from" className="block text-purple-700">From:</label>
-            <input
-              id="from"
-              type="text"
-              name="from"
-              list="places"
-              value={form.from}
-              onChange={handleInput}
-              className={inputClass}
-              placeholder="Enter starting location"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="to" className="block text-purple-700">To:</label>
-            <input
-              id="to"
-              type="text"
-              name="to"
-              list="places"
-              value={form.to}
-              onChange={handleInput}
-              className={inputClass}
-              placeholder="Enter destination location"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="date" className="block text-purple-700">Date:</label>
-            <input
-              id="date"
-              type="date"
-              name="date"
-              min={today()}
-              value={form.date}
-              onChange={handleInput}
-              className={inputClass}
-              required
-            />
-          </div>
-          <div className="flex items-center space-x-4">
-            <div>
-              <input
-                type="radio"
-                id="one-way"
-                name="tripType"
-                value="one-way"
-                checked={tripType === 'one-way'}
-                onChange={(e) => setTripType(e.target.value)}
-                className="mr-1"
-              />
-              <label htmlFor="one-way" className="text-purple-700">One-way</label>
-            </div>
-            <div>
-              <input
-                type="radio"
-                id="two-way"
-                name="tripType"
-                value="round-trip"
-                checked={tripType === 'round-trip'}
-                onChange={(e) => setTripType(e.target.value)}
-                className="mr-1"
-              />
-              <label htmlFor="two-way" className="text-purple-700">Round-trip</label>
-            </div>
-          </div>
-          {tripType === 'round-trip' && (
-            <div>
-              <label htmlFor="returnDate" className="block text-purple-700">Return date:</label>
-              <input
-                id="returnDate"
-                type="date"
-                name="returnDate"
-                min={form.date || today()}
-                value={form.returnDate}
-                onChange={handleInput}
-                className={inputClass}
-                required
-              />
-            </div>
-          )}
-          <button
-            type="submit"
-            className="w-full p-2 bg-purple-600 text-white rounded hover:bg-purple-700"
-          >
-            Search
-          </button>
-        </form>
-      </div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[16rem_1fr]">
+      <aside>
+        <button
+          type="button" aria-expanded={showFilters} aria-controls="filters" onClick={() => setShowFilters(!showFilters)}
+          className="btn-plain w-full lg:hidden"
+        >
+          Filters{activeCount > 0 && ` (${activeCount})`}
+        </button>
+        <div id="filters" className={`glass mt-3 space-y-4 p-5 lg:sticky lg:top-24 lg:mt-0 lg:block ${showFilters ? '' : 'hidden'}`}>
+          <h2 className="text-lg">Filters</h2>
+          <Field label="Highest price" name="maxPrice" type="number" min="0" inputMode="numeric" placeholder={rupees(Math.max(...trips.map(({ price }) => price)))} value={filters.maxPrice} onChange={handleFilter} />
+          {choice('departs', 'Leaves', PARTS_OF_DAY)}
+          {choice('arrives', 'Arrives', PARTS_OF_DAY)}
+          {choice('category', 'Bus type', options.categories)}
+          {choice('operator', 'Bus company', options.operators)}
+          {choice('amenity', 'On board', options.amenities)}
+          <Field label="Free seats, at least" name="minSeats" type="number" min="1" inputMode="numeric" value={filters.minSeats} onChange={handleFilter} />
+          {activeCount > 0 && <button type="button" onClick={() => setFilters(NO_FILTERS)} className="btn-plain w-full">Clear filters</button>}
+        </div>
+      </aside>
 
-      {/* Search Results */}
-      <div className="w-full lg:w-1/2 p-5 space-y-5" aria-live="polite">
-        {loading && <p>Searching...</p>}
-        {error && <p role="alert">{error}</p>}
-        {!loading && !error && !results && (
-          <p>No search results yet. Fill out the form and click &quot;Search&quot; to see available buses.</p>
-        )}
-        {!loading && results?.map(({ title, trips }) => (
-          <section key={title} className="space-y-5">
-            <h2 className="text-lg font-semibold break-words">{title}</h2>
-            {trips.length === 0 && <p>No buses found for this day.</p>}
-            {trips.map((trip) => <TripCard key={trip._id} trip={trip} onBookNow={handleBookNow} />)}
-          </section>
-        ))}
-      </div>
-
-      {selectedTripId && (
-        <BookingModal tripId={selectedTripId} user={user} onClose={() => setSelectedTripId(null)} />
-      )}
+      <section aria-label="Trips">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <p role="status" className="font-semibold">{plural(shown.length, 'bus').replace('buss', 'buses')} on {longDate(date)}</p>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            Sort by
+            <select value={sort} onChange={(event) => setSort(event.target.value)} className="field w-auto">
+              {Object.entries(SORTS).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        {shown.length === 0 && <p className="card p-6 text-muted">No bus matches these filters. Clear one to see more.</p>}
+        <div className="space-y-4">
+          {shown.map((trip) => <TripCard key={trip._id} trip={trip} passengers={passengers} />)}
+        </div>
+      </section>
     </div>
   );
 };
 
-const TripCard = ({ trip, onBookNow }) => (
-  <div className="p-4 border rounded shadow-sm bg-white">
-    <div className="flex justify-between items-center">
-      <div>
-        <h3 className="text-lg font-semibold text-purple-700">Departure: {trip.time}</h3>
-        <p className="text-purple-700">Bus Number: {trip.bus?.busnumber ?? 'To be announced'}</p>
-        {trip.bus && (
-          <>
-            <p className="text-purple-700">Type: {trip.bus.bustype}</p>
-            <p className="text-purple-700">Category: {trip.bus.category}</p>
-            <p className="text-purple-700">Contact: {trip.bus.contact}</p>
-          </>
-        )}
-        <p className="text-purple-700">Price: Rs. {trip.price}</p>
-        <p className="text-purple-700">Available Seats: {trip.availableSeats}</p>
+const BookNow = () => {
+  const [params] = useSearchParams();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [direction, setDirection] = useState('there');
+  const search = Object.fromEntries(['from', 'to', 'date', 'returnDate', 'passengers'].map((name) => [name, params.get(name) ?? '']));
+  const { from, to, date, returnDate } = search;
+  const passengers = search.passengers || '1';
+
+  if (!from || !to || !date) {
+    return (
+      <div className="page">
+        <h1 className="mb-6 text-3xl">Find a bus</h1>
+        <div className="glass p-5 sm:p-6"><SearchForm initial={search} /></div>
       </div>
-      <button
-        onClick={() => onBookNow(trip._id)}
-        disabled={trip.availableSeats === 0}
-        className="px-4 py-2 bg-purple-700 text-white rounded hover:border hover:bg-white hover:text-purple-700 disabled:opacity-50"
-      >
-        {trip.availableSeats === 0 ? 'Full' : 'Book Now'}
-      </button>
+    );
+  }
+
+  const there = <Results key={`there-${params}`} from={from} to={to} date={date} passengers={passengers} />;
+  return (
+    <div className="page">
+      <h1 className="mb-5 text-2xl sm:text-3xl">{from} to {to}</h1>
+      <div className="mb-8">
+        <ExpandableSearch
+          summary={`${from} to ${to}, ${longDate(date)}${returnDate ? `, back ${longDate(returnDate)}` : ''}, ${plural(Number(passengers), 'passenger')}`}
+          initial={{ ...search, passengers }} isOpen={isSearchOpen} setIsOpen={setIsSearchOpen}
+        />
+      </div>
+      {returnDate ? (
+        <Tabs
+          label="Direction" active={direction} onChange={setDirection}
+          tabs={[{ id: 'there', label: `To ${to}` }, { id: 'back', label: `Back to ${from}` }]}
+        >
+          {direction === 'there' ? there : <Results key={`back-${params}`} from={to} to={from} date={returnDate} passengers={passengers} />}
+        </Tabs>
+      ) : there}
     </div>
-  </div>
-);
+  );
+};
 
 export default BookNow;

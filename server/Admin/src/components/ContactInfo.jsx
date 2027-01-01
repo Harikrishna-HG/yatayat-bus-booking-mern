@@ -1,30 +1,31 @@
-import React from 'react';
+import { dateTime } from '../format';
 import { usePagedList } from '../usePagedList';
+import LoadState from './LoadState';
+import PageHead from './PageHead';
 import Pager from './Pager';
+import { TableSkeleton } from './Skeletons';
 
-const ContactInfo = ({ onSessionExpired }) => {
-  const { items: contacts, total, loading, error, page, pageCount, setPage } =
-    usePagedList('/api/form/contact', onSessionExpired);
-
+// What people sent with the contact form.
+const ContactInfo = () => {
+  const { items, isReady, total, loading, error, page, pageCount, setPage, reload } = usePagedList('/api/form/contact');
   return (
-    <div>
-      <h2 className="text-lg font-semibold text-gray-700 mb-4">Contact Messages ({total})</h2>
-      {error && <p role="alert" className="mb-2 text-sm text-red-600">{error}</p>}
-      {loading && <p role="status" className="mb-2 text-sm text-gray-500">Loading...</p>}
-      {!loading && !error && contacts.length === 0 && <p className="text-gray-500">No messages yet.</p>}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {contacts.map((contact) => (
-          <div key={contact._id} className="bg-white p-4 rounded shadow-md">
-            <h3 className="text-lg font-semibold text-purple-700 break-words">{contact.username}</h3>
-            <p className="text-xs text-gray-500">{new Date(contact.createdAt).toLocaleString()}</p>
-            <a href={`mailto:${contact.email}`} className="text-sm text-blue-600 hover:underline break-all">{contact.email}</a>
-            <p className="mt-2 text-gray-700 whitespace-pre-wrap break-words">{contact.message}</p>
-          </div>
-        ))}
-      </div>
+    <>
+      <PageHead title="Messages" intro={isReady ? `${total} from the contact form` : undefined} />
+      {error || !isReady ? <LoadState loading={loading} error={error} onRetry={reload} skeleton={<TableSkeleton />} />
+        : items.length === 0 ? <p className="card p-8 text-center text-muted">No messages yet.</p> : (
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {items.map((contact) => (
+              <li key={contact._id} className="card p-5">
+                <h2 className="break-words text-lg">{contact.username}</h2>
+                <p className="text-sm text-muted">{dateTime(contact.createdAt)}</p>
+                <a href={`mailto:${contact.email}`} className="inline-link break-all text-sm">{contact.email}</a>
+                <p className="mt-3 whitespace-pre-wrap break-words">{contact.message}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       <Pager page={page} pageCount={pageCount} setPage={setPage} disabled={loading} />
-    </div>
+    </>
   );
 };
 

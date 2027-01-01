@@ -1,5 +1,5 @@
 const Contact = require('../models/contact-model');
-const parsePage = require('../utils/paging');
+const sendPage = require('../utils/send-page');
 
 const contactForm = async (req, res) => {
   await Contact.create(req.body);
@@ -7,15 +7,9 @@ const contactForm = async (req, res) => {
 };
 
 // Newest first. The id holds the creation time, so older messages get a date too.
-const listContacts = async (req, res) => {
-  const { skip, limit } = parsePage(req.query);
-  const [contacts, total] = await Promise.all([
-    Contact.find({}).sort({ _id: -1 }).skip(skip).limit(limit).lean(),
-    Contact.countDocuments(),
-  ]);
-  res
-    .set('X-Total-Count', String(total))
-    .json(contacts.map((contact) => ({ ...contact, createdAt: contact._id.getTimestamp() })));
-};
+const listContacts = (req, res) =>
+  sendPage(req, res, Contact, {}, {
+    map: (contact) => ({ ...contact, createdAt: contact._id.getTimestamp() }),
+  });
 
 module.exports = { contactForm, listContacts };

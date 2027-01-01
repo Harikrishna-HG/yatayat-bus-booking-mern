@@ -26,3 +26,7 @@ Thumbs.db
 # Keys and certificates
 *.pem
 *.key
+
+# Browser test output
+test-results/
+playwright-report/

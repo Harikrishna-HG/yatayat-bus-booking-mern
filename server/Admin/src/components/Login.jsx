@@ -1,74 +1,43 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
+import { useForm } from '../useForm';
+import Field from './Field';
+import Icon from './Icon';
+import Notice from './Notice';
 
 const Login = ({ notice, onLogin }) => {
-  const [form, setForm] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
 
-  const handleInput = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setIsLoading(true);
+  const form = useForm({ email: '', password: '', code: '' }, async ({ email, password, code }) => {
+    let user;
     try {
-      const { data } = await api('/api/auth/login', { method: 'POST', body: form });
-      if (data.user.isAdmin) {
-        onLogin(data.user);
-        return;
-      }
-      // A customer account: do not leave its session open here.
-      await api('/api/auth/logout', { method: 'POST' });
-      setError('This account does not have admin access.');
-    } catch (err) {
-      setError(err.message);
+      ({ user } = (await api('/api/auth/login', { method: 'POST', body: { email, password, ...(needsCode && { code }) } })).data);
+    } catch (error) {
+      if (error.details === 'MFA_REQUIRED' && !needsCode) return setNeedsCode(true);
+      throw error;
     }
-    setIsLoading(false);
-  };
-
-  const message = error || notice;
+    if (user.role !== 'customer') return onLogin(user);
+    // A customer account: do not leave its session open here.
+    await api('/api/auth/logout', { method: 'POST' });
+    throw new Error('This account does not have admin access.');
+  });
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 bg-white p-6 rounded-lg shadow-md">
-        <h1 className="text-2xl font-bold text-center text-blue-700">YataYat Admin</h1>
-        {message && <p role="alert" className="text-sm text-red-600">{message}</p>}
-        <div>
-          <label htmlFor="email" className="block mb-1 text-gray-700">Email:</label>
-          <input
-            id="email"
-            type="email"
-            name="email"
-            value={form.email}
-            onChange={handleInput}
-            autoComplete="username"
-            required
-            className="w-full p-2 border rounded"
-          />
-        </div>
-        <div>
-          <label htmlFor="password" className="block mb-1 text-gray-700">Password:</label>
-          <input
-            id="password"
-            type="password"
-            name="password"
-            value={form.password}
-            onChange={handleInput}
-            autoComplete="current-password"
-            required
-            className="w-full p-2 border rounded"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full py-2 rounded bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60"
-        >
-          {isLoading ? 'Logging in...' : 'Login'}
-        </button>
-      </form>
-    </div>
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <div className="glass w-full max-w-sm p-6 sm:p-8">
+        <p className="mb-6 flex items-center gap-2.5 text-xl font-bold tracking-tight"><Icon name="bus" className="text-2xl text-link" />Yatayat</p>
+        <h1 className="mb-5 text-2xl">Staff login</h1>
+        <form onSubmit={form.handleSubmit} className="space-y-4">
+          {(form.error || notice) && <Notice tone={form.error ? 'bad' : 'warn'}>{form.error || notice}</Notice>}
+          <Field label="Email" type="email" required autoComplete="username" {...form.field('email')} />
+          <Field label="Password" type="password" required autoComplete="current-password" {...form.field('password')} />
+          {needsCode && (
+            <Field label="Code from your authenticator app" inputMode="numeric" pattern="\d{6}" maxLength={6} required autoFocus autoComplete="one-time-code" {...form.field('code')} />
+          )}
+          <button type="submit" disabled={form.isBusy} className="btn-brand w-full">{form.isBusy ? 'Logging in' : 'Log in'}</button>
+        </form>
+      </div>
+    </main>
   );
 };
 

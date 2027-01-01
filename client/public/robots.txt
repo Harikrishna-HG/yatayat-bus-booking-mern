@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /bookings/
+Disallow: /mybookings
+Disallow: /payment/
+Disallow: /profile

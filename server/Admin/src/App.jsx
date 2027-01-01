@@ -1,53 +1,47 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { useEffect, useMemo, useState } from 'react';
+import { api, onSessionEnd } from './api';
+import { SessionContext } from './session';
 import Dashboard from './components/Dashboard';
 import Login from './components/Login';
-import img from './assets/profile.png';
+import Messages from './components/Messages';
 
-// This only decides what to show. The server checks admin rights on every request.
+// This only decides what to show. The server checks the rights on every request.
 function App() {
   const [user, setUser] = useState(null);
-  const [checking, setChecking] = useState(true);
+  const [isChecking, setIsChecking] = useState(true);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
     api('/api/auth/me', { signal: controller.signal })
-      .then(({ data }) => {
-        setUser(data.user);
-        setChecking(false);
-      })
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        setNotice(error.message);
-        setChecking(false);
-      });
+      .then(({ data }) => setUser(data.user))
+      .catch((error) => error.name !== 'AbortError' && setNotice(error.message))
+      .finally(() => !controller.signal.aborted && setIsChecking(false));
+    onSessionEnd(() => {
+      setNotice('Your session has ended. Please log in again.');
+      setUser(null);
+    });
     return () => controller.abort();
   }, []);
 
-  const handleLogin = (loggedInUser) => {
-    setNotice('');
-    setUser(loggedInUser);
-  };
+  const session = useMemo(() => ({ user, isAdmin: user?.role === 'admin', changeUser: setUser }), [user]);
+  const isStaff = user && user.role !== 'customer';
 
-  const handleSignOut = async () => {
-    try {
-      await api('/api/auth/logout', { method: 'POST' });
-      setUser(null);
-    } catch (error) {
-      // Stay signed in on screen, because the session cookie is still there.
-      window.alert(`Could not sign out. ${error.message}`);
-    }
-  };
-
-  const handleSessionExpired = useCallback(() => {
-    setNotice('Your session has expired. Please log in again.');
-    setUser(null);
-  }, []);
-
-  if (checking) return <p className="p-8 text-center">Loading...</p>;
-  if (!user?.isAdmin) return <Login notice={notice} onLogin={handleLogin} />;
-  return <Dashboard img={img} onSignOut={handleSignOut} onSessionExpired={handleSessionExpired} />;
+  if (isChecking) return <div role="status" className="flex min-h-screen items-center justify-center"><span className="sr-only">Loading</span><div className="skeleton h-64 w-80 rounded-2xl" /></div>;
+  return (
+    <SessionContext.Provider value={session}>
+      {isStaff ? <Dashboard /> : (
+        <Login
+          notice={notice}
+          onLogin={(loggedIn) => {
+            setNotice('');
+            setUser(loggedIn);
+          }}
+        />
+      )}
+      <Messages />
+    </SessionContext.Provider>
+  );
 }
 
 export default App;

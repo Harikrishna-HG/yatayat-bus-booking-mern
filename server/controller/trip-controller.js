@@ -1,108 +1,109 @@
 const mongoose = require('mongoose');
 const Booking = require('../models/booking-model');
-const Bus = require('../models/bus-model');
+const Operator = require('../models/operator-model');
 const Route = require('../models/route-model');
 const Trip = require('../models/trip-model');
 const HttpError = require('../utils/http-error');
 const idParam = require('../utils/object-id');
-const parsePage = require('../utils/paging');
+const { parseQuery, contains } = require('../utils/query');
+const sendPage = require('../utils/send-page');
+const audit = require('../services/audit-service');
 const { cancelTrip } = require('../services/booking-service');
-const { tripSearchSchema } = require('../validators/booking-validator');
-const { TIME_ZONE_OFFSET, MAX_SEATS_PER_TRIP } = require('../config/booking');
+const { getSettings } = require('../services/settings-service');
+const { addTrips, updateTrip, publicTrip, publicTripWithSeats } = require('../services/trip-service');
+const { tripSearchSchema, tripFilterSchema } = require('../validators/booking-validator');
 
-const DUPLICATE_KEY = 11000;
-const BUS_FIELDS = 'busnumber bustype category contact';
-
-// What anyone may see: how many seats are free, but not who holds them.
-const publicTrip = (trip) => ({
-  _id: trip._id,
-  bus: trip.bus,
-  from: trip.from,
-  to: trip.to,
-  date: trip.date,
-  time: trip.time,
-  price: trip.price,
-  seats: trip.seats,
-  availableSeats: trip.seats - trip.reservations.length,
-  status: trip.status,
-});
+const { trusted } = mongoose;
+const BUS = { path: 'bus', select: 'busnumber name bustype category contact images rating ratingCount' };
+const OPERATOR = { path: 'operator', select: 'name' };
+// One day on one route. Far more than any real route has, and it keeps the answer small.
+const MAX_RESULTS = 200;
 
 const searchTrips = async (req, res) => {
-  const query = tripSearchSchema.safeParse(req.query);
-  if (!query.success) throw new HttpError(400, 'Invalid search', query.error.issues[0].message);
-  const { from, to, date } = query.data;
-
+  const { from, to, date, passengers = 1 } = parseQuery(tripSearchSchema, req.query);
+  const suspended = await Operator.distinct('_id', { status: 'suspended' });
   const trips = await Trip.find({
     from,
     to,
     date,
     status: 'scheduled',
-    departureAt: mongoose.trusted({ $gt: new Date() }),
+    departureAt: trusted({ $gt: new Date() }),
+    operator: trusted({ $nin: suspended }),
   })
     .collation(Route.PLACE_COLLATION)
     .sort({ departureAt: 1 })
-    .limit(100)
-    .populate('bus', BUS_FIELDS)
+    .limit(MAX_RESULTS)
+    .populate([BUS, OPERATOR])
     .lean();
-  res.json(trips.map(publicTrip));
+  res.json(trips.map(publicTrip).filter((trip) => trip.availableSeats >= passengers));
 };
 
 const getTrip = async (req, res) => {
-  const trip = await Trip.findById(idParam(req, 'Trip not found')).populate('bus', BUS_FIELDS).lean();
+  const [trip, settings] = await Promise.all([
+    Trip.findById(idParam(req, 'Trip not found')).populate([BUS, OPERATOR]).lean(),
+    getSettings(),
+  ]);
   if (!trip) throw new HttpError(404, 'Trip not found');
   res.json({
-    ...publicTrip(trip),
-    takenSeats: trip.reservations.map(({ seat }) => seat).sort((a, b) => a - b),
-    maxSeats: MAX_SEATS_PER_TRIP,
+    ...publicTripWithSeats(trip),
+    maxSeats: settings.maxSeatsPerBooking,
+    holdMinutes: settings.holdMinutes,
   });
 };
 
 const addTrip = async (req, res) => {
-  const { busId, routeId, date, time, price } = req.body;
-  const departureAt = new Date(`${date}T${time}:00${TIME_ZONE_OFFSET}`);
-  if (departureAt <= new Date()) throw new HttpError(422, 'The departure must be in the future');
-
-  const [bus, route] = await Promise.all([Bus.findById(busId), Route.findById(routeId)]);
-  if (!bus) throw new HttpError(404, 'Bus not found');
-  if (!route) throw new HttpError(404, 'Route not found');
-  if (bus.seats < 1) throw new HttpError(422, 'This bus has no seats');
-
-  const clash = { bus: bus._id, departureAt, status: 'scheduled' };
-  if (await Trip.exists(clash)) throw new HttpError(409, 'This bus already has a trip at that time');
-  try {
-    const trip = await Trip.create({
-      bus: bus._id, route: route._id, from: route.from, to: route.to,
-      price, seats: bus.seats, date, time, departureAt,
-    });
-    res.status(201).json(publicTrip(trip));
-  } catch (error) {
-    if (error.code === DUPLICATE_KEY) throw new HttpError(409, 'This bus already has a trip at that time');
-    throw error;
+  const result = await addTrips(req.body, req.scope);
+  if (result.created) {
+    await audit(req, 'add', 'trip', '', { count: result.created.length, skipped: result.skipped.length });
+    return res.status(201).json({ created: result.created.map(publicTrip), skipped: result.skipped });
   }
+  await audit(req, 'add', 'trip', result._id, { from: result.from, to: result.to, date: result.date });
+  return res.status(201).json(publicTrip(result));
+};
+
+const editTrip = async (req, res) => {
+  const trip = await updateTrip(idParam(req, 'Trip not found'), req.body, req.scope);
+  await audit(req, 'edit', 'trip', trip._id, { date: trip.date, time: trip.time, price: trip.price });
+  res.json(publicTrip(trip));
 };
 
 const removeTrip = async (req, res) => {
-  await cancelTrip(idParam(req, 'Trip not found'));
+  const id = idParam(req, 'Trip not found');
+  if (!(await Trip.exists({ _id: id, ...req.scope }))) throw new HttpError(404, 'Trip not found');
+  await cancelTrip(id);
+  await audit(req, 'cancel', 'trip', id);
   res.json({ message: 'Trip cancelled' });
 };
 
-// Latest departure first.
-const listTrips = async (req, res) => {
-  const { skip, limit } = parsePage(req.query);
-  const [trips, total] = await Promise.all([
-    Trip.find({}).sort({ departureAt: -1, _id: -1 }).skip(skip).limit(limit).populate('bus', BUS_FIELDS).lean(),
-    Trip.countDocuments(),
-  ]);
-  res.set('X-Total-Count', String(total)).json(trips.map(publicTrip));
+// Upcoming trips start with the next one. All other lists start with the latest.
+const listTrips = (req, res) => {
+  const { view, date, search } = parseQuery(tripFilterSchema, req.query);
+  const now = new Date();
+  const views = {
+    upcoming: { status: 'scheduled', departureAt: trusted({ $gt: now }) },
+    past: { status: 'scheduled', departureAt: trusted({ $lte: now }) },
+    cancelled: { status: 'cancelled' },
+  };
+  const place = search && trusted(contains(search));
+  const direction = view === 'upcoming' ? 1 : -1;
+  return sendPage(
+    req, res, Trip,
+    { ...req.scope, ...views[view], ...(date && { date }), ...(place && { $or: [{ from: place }, { to: place }] }) },
+    { sort: { departureAt: direction, _id: direction }, populate: [BUS, OPERATOR], map: publicTrip },
+  );
 };
 
+// The passenger list of one trip.
 const getTripBookings = async (req, res) => {
-  const trip = await Trip.findById(idParam(req, 'Trip not found')).populate('bus', BUS_FIELDS).lean();
+  const trip = await Trip.findOne({ _id: idParam(req, 'Trip not found'), ...req.scope }).populate([BUS, OPERATOR]).lean();
   if (!trip) throw new HttpError(404, 'Trip not found');
-  const bookings = await Booking.find({ trip: trip._id, status: mongoose.trusted({ $ne: 'cancelled' }) })
-    .select('passengerName phone seats status')
+  const bookings = await Booking.find({
+    trip: trip._id,
+    status: trusted({ $in: ['held', 'payment_pending', 'confirmed'] }),
+  })
+    .select('reference passengerName phone seats status boardingPoint checkedInAt')
     .lean();
-  res.json({ ...publicTrip(trip), bookings });
+  res.json({ ...publicTripWithSeats(trip), bookings });
 };
 
-module.exports = { searchTrips, getTrip, addTrip, removeTrip, listTrips, getTripBookings };
+module.exports = { searchTrips, getTrip, addTrip, editTrip, removeTrip, listTrips, getTripBookings };

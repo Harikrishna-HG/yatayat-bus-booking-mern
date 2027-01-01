@@ -34,6 +34,15 @@ test('refuses a short secret in production without printing it', () => {
   );
 });
 
+test('never mixes real sales with test payments', () => {
+  // A live site in sandbox mode would hand out tickets for play money, so the mode must be a decision.
+  assert.throws(() => loadConfig({ ...production, KHALTI_SECRET_KEY: 'key' }), /PAYMENT_MODE/);
+  assert.equal(loadConfig({ ...production, KHALTI_SECRET_KEY: 'key', PAYMENT_MODE: 'production' }).payments.mode, 'production');
+  // The stand-in gateway of the tests says "paid" to anyone.
+  assert.throws(() => loadConfig({ ...production, PAYMENT_TEST_URL: 'http://localhost:1' }), /PAYMENT_TEST_URL/);
+  assert.doesNotThrow(() => loadConfig(production)); // selling for cash only needs no gateway
+});
+
 test('hides credentials in database errors', () => {
   const message = safeDbMessage(new Error('cannot reach mongodb://bob:hunter2@host/db'));
   assert.ok(!message.includes('hunter2') && !message.includes('bob'));

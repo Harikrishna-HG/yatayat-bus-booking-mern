@@ -1,99 +1,80 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
-import { api } from '../api';
+import { BOOKING_STATUS, longDate, plural, rupees } from '../format';
+import { useApi } from '../useApi';
+import Badge from './Badge';
+import LoadState from './LoadState';
+import RouteLine from './RouteLine';
+import { TripSkeleton } from './Skeletons';
+import Tabs from './Tabs';
 
-const LIMIT = 100;
-const STATUS = {
-  confirmed: { label: 'Confirmed', color: 'text-green-600' },
-  pending: { label: 'Pending', color: 'text-yellow-600' },
-  cancelled: { label: 'Cancelled', color: 'text-red-600' },
+const PAGE_SIZE = 10;
+const VIEWS = [
+  { id: 'upcoming', label: 'Upcoming', empty: 'You have no trips coming up.' },
+  { id: 'past', label: 'Past', empty: 'Trips you have taken will show up here.' },
+  { id: 'cancelled', label: 'Cancelled', empty: 'Nothing was cancelled.' },
+];
+
+const BookingList = ({ view, empty }) => {
+  const [page, setPage] = useState(1);
+  const { data: bookings, headers, loading, error, reload } = useApi(`/api/bookings/mine?view=${view}&page=${page}&limit=${PAGE_SIZE}`);
+  const pages = Math.ceil(Number(headers?.get('X-Total-Count') ?? 0) / PAGE_SIZE);
+  // With braces: newer browsers return a promise from scrollTo, and an effect may not return one.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [page]);
+
+  if (loading || error) return <LoadState loading={loading} error={error} onRetry={reload} skeleton={<TripSkeleton count={2} />} />;
+  if (bookings.length === 0) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="text-muted">{empty}</p>
+        {view === 'upcoming' && <Link to="/booknow" className="btn-primary mt-5">Find a bus</Link>}
+      </div>
+    );
+  }
+  return (
+    <>
+      <ul className="space-y-4">
+        {bookings.map((booking) => {
+          const isUnpaid = ['held', 'payment_pending'].includes(booking.status);
+          return (
+            <li key={booking._id} className="card p-5 transition-shadow duration-300 hover:shadow-lift">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg">{longDate(booking.date)}</h2>
+                <Badge {...BOOKING_STATUS[booking.status]} />
+              </div>
+              <RouteLine {...booking} />
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-line pt-4">
+                <p className="text-sm text-muted">{plural(booking.seats.length, 'seat')}: {booking.seats.join(', ')}. {rupees(booking.totalPrice)}</p>
+                <Link to={isUnpaid ? `/bookings/${booking._id}/pay` : `/bookings/${booking._id}`} className={isUnpaid ? 'btn-primary' : 'btn-plain'}>
+                  {isUnpaid ? 'Pay now' : booking.status === 'confirmed' ? 'Show ticket' : 'Details'}
+                  <span className="sr-only"> for {booking.from} to {booking.to}</span>
+                </Link>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {pages > 1 && (
+        <nav aria-label="Pages" className="mt-6 flex items-center justify-center gap-4">
+          <button type="button" className="btn-plain" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <span>Page {page} of {pages}</span>
+          <button type="button" className="btn-plain" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+        </nav>
+      )}
+    </>
+  );
 };
 
 const MyBookings = () => {
-  const [bookings, setBookings] = useState(null);
-  const [total, setTotal] = useState(0);
-  const [error, setError] = useState(null);
-  const [confirmingId, setConfirmingId] = useState(null);
-  const [isCancelling, setIsCancelling] = useState(false);
-
-  const load = useCallback(async (signal) => {
-    try {
-      const { data, headers } = await api(`/api/bookings/mine?limit=${LIMIT}`, { signal });
-      setBookings(data);
-      setTotal(Number(headers.get('X-Total-Count')) || 0);
-      setError(null);
-    } catch (err) {
-      if (err.name !== 'AbortError') setError(err);
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
-  const handleCancel = async (id) => {
-    setIsCancelling(true);
-    try {
-      await api(`/api/bookings/${id}/cancel`, { method: 'POST' });
-      toast.success('Booking cancelled.');
-    } catch (err) {
-      toast.error(err.message);
-    }
-    await load();
-    setConfirmingId(null);
-    setIsCancelling(false);
-  };
-
+  const [view, setView] = useState('upcoming');
   return (
-    <div className="pt-28 pb-10 px-4 md:px-24 min-h-screen">
-      <h1 className="text-2xl font-bold mb-6">My Bookings</h1>
-
-      {error?.status === 401 && (
-        <p>
-          Please <Link to="/login" state={{ from: '/mybookings' }} className="underline">log in</Link> to see your bookings.
-        </p>
-      )}
-      {error && error.status !== 401 && <p role="alert">{error.message}</p>}
-      {!error && !bookings && <p>Loading...</p>}
-      {!error && bookings?.length === 0 && (
-        <p>You have no bookings yet. <Link to="/booknow" className="underline">Find a bus</Link></p>
-      )}
-
-      {!error && bookings?.map((booking) => (
-        <div key={booking._id} className="p-4 mb-4 border rounded shadow-sm bg-white text-purple-700 flex flex-wrap justify-between items-center gap-4">
-          <div>
-            <h2 className="text-lg font-semibold">{booking.from} to {booking.to}</h2>
-            <p>{booking.date} at {booking.time}</p>
-            <p>Bus Number: {booking.busnumber}</p>
-            <p>Seats: {booking.seats.join(', ')}</p>
-            <p>Passenger: {booking.passengerName}</p>
-            <p>Total: Rs. {booking.totalPrice}</p>
-            <p>Booking ID: {booking._id.slice(-8).toUpperCase()}</p>
-            <p className={STATUS[booking.status].color}>{STATUS[booking.status].label}</p>
-          </div>
-          {booking.status !== 'cancelled' && new Date(booking.departureAt) > new Date() && (
-            confirmingId === booking._id ? (
-              <div className="space-x-2">
-                <span>Cancel this booking?</span>
-                <button onClick={() => handleCancel(booking._id)} disabled={isCancelling} className="px-3 py-2 rounded bg-red-600 text-white disabled:opacity-50">
-                  Yes, cancel it
-                </button>
-                <button onClick={() => setConfirmingId(null)} disabled={isCancelling} className="px-3 py-2 border rounded">
-                  Keep it
-                </button>
-              </div>
-            ) : (
-              <button onClick={() => setConfirmingId(booking._id)} className="px-4 py-2 border rounded">
-                Cancel booking
-              </button>
-            )
-          )}
-        </div>
-      ))}
-      {!error && total > LIMIT && <p>Showing your latest {LIMIT} bookings.</p>}
+    <div className="page">
+      <h1 className="mb-6 text-2xl sm:text-3xl">My bookings</h1>
+      <Tabs label="Bookings" tabs={VIEWS} active={view} onChange={setView}>
+        <BookingList view={view} empty={VIEWS.find(({ id }) => id === view).empty} />
+      </Tabs>
     </div>
   );
 };

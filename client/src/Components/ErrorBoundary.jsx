@@ -1,5 +1,6 @@
 import React from 'react';
 
+// Shown when a page breaks. `resetKey` clears the error when it changes, for example on navigation.
 class ErrorBoundary extends React.Component {
   state = { hasError: false };
 
@@ -7,17 +8,17 @@ class ErrorBoundary extends React.Component {
     return { hasError: true };
   }
 
+  componentDidUpdate(previous) {
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey) this.setState({ hasError: false });
+  }
+
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 bg-white text-purple-700">
-        <p className="text-lg">Something went wrong.</p>
-        <button
-          onClick={() => window.location.assign('/')}
-          className="px-4 py-2 rounded-md text-white bg-purple-700"
-        >
-          Reload
-        </button>
+      <div role="alert" className="page flex flex-col items-center justify-center gap-4 text-center">
+        <h1 className="text-2xl">Something went wrong</h1>
+        <p className="text-muted">Your bookings are safe. Loading the page again usually helps.</p>
+        <button type="button" onClick={() => window.location.reload()} className="btn-brand">Reload</button>
       </div>
     );
   }

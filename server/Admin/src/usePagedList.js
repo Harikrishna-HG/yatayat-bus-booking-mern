@@ -1,35 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { useEffect, useState } from 'react';
+import { useApi } from './useApi';
 
 const PAGE_SIZE = 20;
 
-// Loads one page of a list from the API. onSessionExpired must not change between renders.
-export const usePagedList = (path, onSessionExpired) => {
-  const [page, setPage] = useState(1);
-  const [reloadCount, setReloadCount] = useState(0);
-  const [list, setList] = useState({ items: [], total: 0, loading: true, error: '' });
+// One page of a list. A different path, for example another filter, starts at page 1 again.
+export const usePagedList = (path) => {
+  const [position, setPosition] = useState({ path, page: 1 });
+  const page = position.path === path ? position.page : 1;
+  const { data, headers, loading, error, reload } = useApi(`${path}${path.includes('?') ? '&' : '?'}page=${page}&limit=${PAGE_SIZE}`);
+  const total = Number(headers?.get('X-Total-Count')) || 0;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  // The last row of a page can disappear. Do not stay on an empty page.
   useEffect(() => {
-    const controller = new AbortController();
-    setList((previous) => ({ ...previous, loading: true, error: '' }));
+    if (!loading && !error && page > pageCount) setPosition({ path, page: pageCount });
+  }, [loading, error, page, pageCount, path]);
 
-    api(`${path}${path.includes('?') ? '&' : '?'}page=${page}&limit=${PAGE_SIZE}`, { signal: controller.signal })
-      .then(({ data, headers }) => {
-        setList({ items: data, total: Number(headers.get('X-Total-Count')) || 0, loading: false, error: '' });
-      })
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        if (error.status === 401) {
-          onSessionExpired();
-          return;
-        }
-        setList((previous) => ({ ...previous, loading: false, error: error.message }));
-      });
-
-    return () => controller.abort();
-  }, [path, page, reloadCount, onSessionExpired]);
-
-  const reload = useCallback(() => setReloadCount((count) => count + 1), []);
-
-  return { ...list, page, pageCount: Math.max(1, Math.ceil(list.total / PAGE_SIZE)), setPage, reload };
+  return { items: data ?? [], isReady: data !== null, total, loading, error, page, pageCount, reload, setPage: (next) => setPosition({ path, page: next }) };
 };

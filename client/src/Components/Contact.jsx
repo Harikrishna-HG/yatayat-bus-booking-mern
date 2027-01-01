@@ -1,134 +1,45 @@
-import React from 'react';
-import { useState } from "react";
-import { toast } from 'react-toastify';
+import { useState } from 'react';
 import { api } from '../api';
+import { useForm } from '../useForm';
+import { useApi } from '../useApi';
+import Field from './Field';
+import Icon from './Icon';
+import Notice from './Notice';
 
+const EMPTY = { username: '', email: '', message: '' };
 
-function Contact({ isDarkMode }) {
-  const [isLoading, setIsLoading] = useState(false);
-
-
-  const [user, setUser] = useState({
-    username: "",
-    email: "",
-    message: "",
-  })
-  const handleInput = (e) => {
-    let name = e.target.name;
-    let value = e.target.value;
-
-
-    setUser({
-      ...user,
-      [name]: value,
-    });
-
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-    try {
-      await api('/api/form/contact', { method: 'POST', body: user });
-      toast.success("Message is successfully sent to the admin");
-      setUser({ username: "", email: "", message: "" })
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+const Contact = ({ isPage = false }) => {
+  const { data: settings } = useApi('/api/settings', { cached: true });
+  const [isSent, setIsSent] = useState(false);
+  const form = useForm(EMPTY, async (body) => {
+    await api('/api/form/contact', { method: 'POST', body });
+    form.setValues(EMPTY);
+    setIsSent(true);
+  });
+  const Heading = isPage ? 'h1' : 'h2';
 
   return (
-    <div>
-      <hr className={`border-t-4 ${isDarkMode ? "border-white" : "border-purple-700"} w-full`} />
-
-      <h2 className={`text-2xl pt-8 text-center uppercase  ${isDarkMode ? "bg-purple-700 text-white" : "text-purple-700 bg-white"}`}>Contact</h2>
-
-      <section id="contact" className={` py-10 px-4 md:px-24 ${isDarkMode ? "bg-purple-700" : " bg-white"}`}>
-
-        <div className="flex flex-col md:flex-row items-center justify-center">
-          <div className="md:w-1/2 md:pl-12 p-6 md:p-0">
-            <img
-              className="rounded-xl shadow-xl md:rounded-2xl mx-auto md:mx-0"
-              src="https://img.freepik.com/free-vector/young-woman-uses-computer-work-reduce-infection_1150-34985.jpg?t=st=1720269484~exp=1720273084~hmac=f0fee507baf60451e075c41e84da73481f60ea539b415d46095196ee9866ed35&w=740"
-              alt="Illustration"
-              loading="lazy"
-            />
-          </div>
-
-          <div className="md:w-1/2 md:pr-12 p-6 md:pl-6 flex flex-col">
-            <form onSubmit={handleSubmit}>
-              <div className="mb-3">
-                <label htmlFor="contact-username" className="block mb-2 ml-2 md:ml-0">Username:</label>
-                <input
-                  id="contact-username"
-                  type="text"
-                  required
-                  maxLength={100}
-                  name="username"
-                  value={user.username}
-                  onChange={handleInput}
-                  autoComplete='off'
-                  placeholder="Type your full name"
-                  className="w-full px-3 py-2 rounded-md border  text-purple-700 border-gray-300"
-                />
-              </div>
-              <div className="mb-3">
-                <label htmlFor="contact-email" className="block mb-2 ml-2 md:ml-0">Email:</label>
-                <input
-                  id="contact-email"
-                  type="email"
-                  required
-                  name="email"
-                  autoComplete="off"
-
-                  value={user.email}
-                  onChange={handleInput}
-
-                  placeholder="Type your email"
-                  className="w-full px-3 py-2 rounded-md border  text-purple-700 border-gray-300"
-                />
-              </div>
-              <div className="mb-3">
-                <label htmlFor="contact-message" className="block mb-2 ml-2 md:ml-0">Message:</label>
-                <textarea
-                  id="contact-message"
-                  rows="3"
-                  required
-                  maxLength={2000}
-                  placeholder="Type your message"
-                  name="message"
-                  value={user.message}
-                  onChange={handleInput}
-
-                  className="w-full px-3 py-2 rounded-md border text-purple-700 border-gray-300"
-                />
-              </div>
-              <div className="ml-2 md:ml-0">
-                <button
-                  type='submit'
-                  disabled={isLoading}
-                  className={`w-full py-2 px-4 rounded-md border-4 border-purple-700 text-purple-700  bg-white   flex items-center justify-center`}
-                >
-                  {isLoading ? (
-                    <>
-                      <svg className="animate-spin h-5 w-5 mr-3 ..." viewBox="0 0 24 24">
-                      </svg>
-                      Processing...
-                    </>
-                  ) : (
-                    "Submit"
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
+    <section aria-labelledby="contact" className="wrap grid grid-cols-1 gap-8 py-14 sm:py-20 lg:grid-cols-[1fr_1.4fr]">
+      <div>
+        <Heading id="contact" className="text-2xl sm:text-3xl">Talk to us</Heading>
+        <p className="mt-3 max-w-sm text-muted">Something went wrong with a booking? Add its reference, so we can find it right away.</p>
+        <ul className="mt-6 space-y-3">
+          {settings?.supportPhone && <li><a href={`tel:${settings.supportPhone}`} className="inline-link inline-flex items-center gap-2"><Icon name="phone" />{settings.supportPhone}</a></li>}
+          {settings?.supportEmail && <li><a href={`mailto:${settings.supportEmail}`} className="inline-link inline-flex items-center gap-2"><Icon name="envelope" />{settings.supportEmail}</a></li>}
+        </ul>
+      </div>
+      <form onSubmit={form.handleSubmit} className="card space-y-4 p-5 sm:p-6">
+        {form.error && <Notice tone="bad">{form.error}</Notice>}
+        {isSent && !form.error && <Notice tone="good">Your message is on its way. We will answer by email.</Notice>}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Your name" required maxLength={100} autoComplete="name" {...form.field('username')} />
+          <Field label="Email" type="email" required maxLength={255} autoComplete="email" {...form.field('email')} />
         </div>
-      </section>
-    </div>
+        <Field as="textarea" label="Message" rows={5} required maxLength={2000} {...form.field('message')} />
+        <button type="submit" disabled={form.isBusy} className="btn-brand">{form.isBusy ? 'Sending' : 'Send message'}</button>
+      </form>
+    </section>
   );
-}
+};
 
 export default Contact;

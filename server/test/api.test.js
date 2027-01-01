@@ -98,7 +98,8 @@ test('only admins can read the dashboard totals', async () => {
   await Contact.create([message, message]);
   const admin = await loginAs(app, { email: 'admin@example.com', isAdmin: true });
   const res = await admin.get('/api/admin/stats').expect(200);
-  assert.deepEqual(res.body, { bookings: 0, passengers: 0, routes: 0, buses: 1, contacts: 2, users: 2 });
+  const { bookings, passengers, routes, buses, contacts, users } = res.body;
+  assert.deepEqual([bookings, passengers, routes, buses, contacts, users], [0, 0, 0, 1, 2, 2]);
 });
 
 test('browsers on the admin site may send PUT and DELETE', async () => {
@@ -123,7 +124,8 @@ test('database failures return a plain 500', async () => {
   const log = mock.method(console, 'error', () => {});
   const find = mock.method(Bus, 'find', () => { throw new Error('secret internal detail'); });
   const res = await request(app).get('/api/bus').expect(500);
-  assert.deepEqual(res.body, { message: 'Internal Server Error' });
+  assert.equal(res.body.message, 'Internal Server Error');
+  assert.deepEqual(Object.keys(res.body).sort(), ['message', 'requestId']);
   find.mock.restore();
   log.mock.restore();
 });

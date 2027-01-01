@@ -1,123 +1,30 @@
-import React from 'react';
-import img1 from '../assets/img1.jpg';
-import img2 from '../assets/img2.jpg';
-import img3 from '../assets/img3.jpg';
-import img4 from '../assets/img4.jpg';
-import img6 from '../assets/img6.jpg';
-import img7 from '../assets/img7.jpg';
-import img8 from '../assets/img8.jpg';
-import img9 from '../assets/img9.jpg';
+import boudhanath from '../assets/img2.jpg';
+import dharahara from '../assets/img3.jpg';
+import haridwar from '../assets/img8.jpg';
+import kailash from '../assets/img9.jpg';
+import pashupatinath from '../assets/img4.jpg';
+import shiva from '../assets/img7.jpg';
+import swayambhunath from '../assets/img1.jpg';
+import tripura from '../assets/img6.jpg';
 
-const Card = ({ isDarkMode }) => {
-  return (<>
-    <hr className={`border-t-4 ${isDarkMode ? "border-white" : "border-purple-700"} w-full`} />
+const PLACES = [
+  ['Swayambhunath', swayambhunath], ['Boudhanath', boudhanath], ['Dharahara', dharahara], ['Pashupatinath', pashupatinath],
+  ['Adiyogi Shiva', shiva], ['Tripura Mandir', tripura], ['Haridwar', haridwar], ['Mount Kailash', kailash],
+];
 
-    <div className={`font-sans py-8 ${isDarkMode ? "bg-purple-600 text-white" : "bg-white text-purple-700"}`}>
-      <section id="card">
-        <h2 id="title" className={`text-center  text-2xl mb-8 ${isDarkMode ? " text-white" : "text-purple-700"}`}>TOP DESTINATIONS</h2>
-
-        <div className={`flex flex-wrap justify-center p-2 ${isDarkMode ? "bg-purple-600 text-white" : "bg-white text-purple-700"}`}>
-          <div className={`w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4 `}>
-            <img src={img1} alt="Swayambhunath" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Swayambhunath</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img2} alt="Boudhanath" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Boudhanath</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img3} alt="Dharahara" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Dharahara</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img4} alt="Pashupatinath" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Pashupatinath</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img7} alt="Pashupatinath" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Adiyogi Shiva</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img6} alt="Tripura" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Tripura Mandir</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img8} alt="Pashupatinath" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Haridwar</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-          <div className="w-60 bg-purple-400 rounded-lg overflow-hidden shadow-md m-4">
-            <img src={img9} alt="Pashupatinath" loading="lazy" className="w-full h-52 object-cover" />
-            <div className="p-4 text-white">
-              <h3 className="text-lg font-semibold mb-2">Mount Kailash</h3>
-              <p className="text-sm mb-4">
-                Lorem ipsum dolor sit amet consectetur adipisicing elit. Sit cumque
-                similique eum rem iste maxime provident dolore laboriosam quia quae!
-                Eos quis optio recusandae!
-              </p>
-              <a href="#" className="inline-block bg-white text-purple-700 px-4 py-2 rounded-md hover:bg-gray-200">Read More</a>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-  </>
-  );
-};
+// Top destinations.
+const Card = () => (
+  <section aria-labelledby="places" className="wrap py-14 sm:py-20">
+    <h2 id="places" className="mb-6 text-2xl sm:text-3xl">Places worth the ride</h2>
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      {PLACES.map(([name, image]) => (
+        <li key={name} className="relative overflow-hidden rounded-2xl shadow-soft">
+          <img src={image} alt="" loading="lazy" width="640" height="427" className="h-44 w-full object-cover sm:h-56" />
+          <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-3 pt-12 font-semibold text-white">{name}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
 
 export default Card;

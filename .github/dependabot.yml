@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories: ["/client", "/server", "/server/Admin"]
+    directories: ["/client", "/server", "/server/Admin", "/e2e"]
     schedule:
       interval: weekly
     groups:

@@ -1,165 +1,33 @@
-import React, { useState } from 'react';
-import googleLogo from '../assets/google-icon.svg'; // Ensure you have the logo assets
-import microsoftLogo from '../assets/microsoft-icon.svg';
-import { useLocation, useNavigate } from 'react-router-dom'; // Import the hook for navigation
-import { toast } from 'react-toastify';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { useForm } from '../useForm';
+import AuthCard from './AuthCard';
+import Field from './Field';
+import Notice from './Notice';
 
-
-const Signup = ({ isDarkMode }) => {
-  const [isLoading, setIsLoading] = useState(false);
+const Signup = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [user, setUser] = useState({
-    username: '',
-    email: '',
-    phone: '',
-    password: '',
+  const form = useForm({ username: '', email: '', phone: '', password: '' }, async (body) => {
+    await api('/api/auth/register', { method: 'POST', body });
+    navigate('/login', { state: { ...location.state, notice: 'Your account is ready. Please log in.' } });
   });
 
-
-
-  const handleInput = (e) => {
-    let name = e.target.name;
-    let value = e.target.value;
-
-
-    setUser({
-      ...user,
-      [name]: value,
-    });
-
-
-
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-    try {
-      await api('/api/auth/register', { method: 'POST', body: user });
-      toast.success("User Registered Successfully");
-      navigate("/login", { state: location.state });
-    } catch (error) {
-      toast.error(error.message);
-      setIsLoading(false);
-    }
-  };
-
   return (
-    <div>
-      <section className={` pt-24 pb-8 flex items-center justify-center ${isDarkMode ? "bg-purple-700" : "bg-white"}`}>
-        <div className="flex flex-col md:flex-row items-center justify-center w-full max-w-4xl">
-
-
-
-          {/* Right Section (Signup Form) */}
-          <div className={` border-purple-700  border-2
-            
-            
-            
-            
-            md:w-1/2 p-6 md:pl-12 bg-white rounded-lg shadow-lg ${isDarkMode ? "bg-purple-700 text-white" : "bg-white text-black"}`}>
-            <h2 className="text-2xl font-bold mb-6 text-center  text-purple-700">Signup Form</h2>
-
-            <form onSubmit={handleSubmit}>
-              <div className="mb-4">
-                <label htmlFor="signup-username" className="block mb-2  text-purple-700">Username:</label>
-                <input
-                  id="signup-username"
-                  type="text"
-                  required
-                  minLength={3}
-                  name="username"
-                  value={user.username}
-                  onChange={handleInput}
-                  autoComplete='off'
-
-                  placeholder="Enter your username"
-                  className="w-full px-4 py-2 rounded-md border  text-purple-700 border-gray-300"
-                />
-              </div>
-
-              <div className="mb-4">
-                <label htmlFor="signup-email" className="block mb-2  text-purple-700">Email:</label>
-                <input
-                  id="signup-email"
-                  type="email"
-                  required
-                  name="email"
-                  value={user.email}
-                  onChange={handleInput}
-                  autoComplete='off'
-
-                  placeholder="Enter your email"
-                  className="w-full px-4 py-2 rounded-md border text-purple-700 border-gray-300"
-                />
-              </div>
-
-              <div className="mb-4">
-                <label htmlFor="signup-phone" className="block mb-2 text-purple-700">Phone:</label>
-                <input
-                  id="signup-phone"
-                  type="tel"
-                  required
-                  minLength={10}
-                  name="phone"
-                  value={user.phone}
-                  onChange={handleInput}
-                  autoComplete='off'
-
-                  placeholder="Enter your phone number"
-                  className="w-full px-4 py-2 rounded-md border text-purple-700 border-gray-300"
-                />
-              </div>
-
-              <div className="mb-4">
-                <label htmlFor="signup-password" className="block mb-2 text-purple-700">Password:</label>
-                <input
-                  id="signup-password"
-                  type="password"
-                  required
-                  minLength={8}
-                  name="password"
-                  value={user.password}
-                  autoComplete='off'
-
-                  onChange={handleInput}
-                  placeholder="Enter your password"
-                  className="w-full px-4 py-2 rounded-md border text-purple-700 border-gray-300"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-2 px-4 rounded-md text-white bg-purple-700 flex items-center justify-center mb-4"
-              >
-                {isLoading ? (
-                  <>
-                    <svg className="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"></svg>
-                    Signing up...
-                  </>
-                ) : (
-                  "Signup"
-                )}
-              </button>
-            </form>
-
-            <div className="flex items-center justify-center gap-4 ">
-              <button className=" text-purple-700 flex items-center justify-center w-full px-4 py-2 border rounded-md">
-                <img src={googleLogo} alt="Google Logo" className="w-6 h-6 mr-2" />
-                Signup with Google
-              </button>
-              <button className="  text-purple-700 flex items-center justify-center w-full px-4 py-2 border rounded-md">
-                <img src={microsoftLogo} alt="Microsoft Logo" className="w-6 h-6 mr-2" />
-                Signup with Microsoft
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+    <AuthCard title="Create an account" intro="You need one to book, so your tickets are always here.">
+      <form onSubmit={form.handleSubmit} className="space-y-4">
+        {form.error && <Notice tone="bad">{form.error}</Notice>}
+        <Field label="Full name" required minLength={3} maxLength={255} autoComplete="name" {...form.field('username')} />
+        <Field label="Email" type="email" required maxLength={255} autoComplete="email" {...form.field('email')} />
+        <Field label="Mobile number" type="tel" required minLength={10} maxLength={20} autoComplete="tel" {...form.field('phone')} />
+        <Field label="Password" type="password" required minLength={8} autoComplete="new-password" hint="At least 8 characters." {...form.field('password')} />
+        <button type="submit" disabled={form.isBusy} className="btn-primary w-full">{form.isBusy ? 'Creating your account' : 'Create account'}</button>
+      </form>
+      <p className="mt-5 text-sm text-muted">
+        By signing up you accept the <Link to="/terms" className="inline-link">terms</Link> and the <Link to="/privacy" className="inline-link">privacy policy</Link>.
+      </p>
+      <p className="mt-3 text-sm">Already have an account? <Link to="/login" state={location.state} className="inline-link">Log in</Link></p>
+    </AuthCard>
   );
 };
 

@@ -20,6 +20,20 @@ const schema = z
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
     // Number of reverse proxies in front of the app. Needed for correct client IPs.
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+    // Requests allowed per IP address every 15 minutes. Mobile networks share addresses.
+    RATE_LIMIT_API: z.coerce.number().int().min(10).max(100_000).default(600),
+
+    // A gateway is switched on by giving its keys. No key means it is not offered.
+    PAYMENT_MODE: z.enum(['sandbox', 'production']).optional(),
+    ESEWA_PRODUCT_CODE: z.string().optional(),
+    ESEWA_SECRET_KEY: z.string().optional(),
+    KHALTI_SECRET_KEY: z.string().optional(),
+    // Sends gateway calls to a local stand-in. Only for automated tests.
+    PAYMENT_TEST_URL: z.url().optional(),
+
+    // For example smtps://user:password@smtp.example.com
+    SMTP_URL: z.string().regex(/^smtps?:\/\//, 'must start with smtp:// or smtps://').optional(),
+    MAIL_FROM: z.string().default('Yatayat <no-reply@localhost>'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -32,6 +46,13 @@ const schema = z
     }
     for (const key of ['CLIENT_URL', 'ADMIN_URL']) {
       if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'is required in production' });
+    }
+    if (env.PAYMENT_TEST_URL) {
+      ctx.addIssue({ code: 'custom', path: ['PAYMENT_TEST_URL'], message: 'is not allowed in production' });
+    }
+    // Sandbox wallets are public. A live site in sandbox mode would give away tickets.
+    if ((env.ESEWA_SECRET_KEY || env.KHALTI_SECRET_KEY) && !env.PAYMENT_MODE) {
+      ctx.addIssue({ code: 'custom', path: ['PAYMENT_MODE'], message: 'must be set to sandbox or production' });
     }
   });
 
@@ -56,6 +77,15 @@ const loadConfig = (source = process.env) => {
     allowedOrigins: [env.CLIENT_URL || DEV_CLIENT_URL, env.ADMIN_URL || DEV_ADMIN_URL],
     cookieSameSite: env.COOKIE_SAMESITE,
     trustProxy: env.TRUST_PROXY,
+    clientUrl: env.CLIENT_URL || DEV_CLIENT_URL,
+    rateLimitApi: env.RATE_LIMIT_API,
+    payments: {
+      mode: env.PAYMENT_MODE || 'sandbox',
+      testUrl: env.PAYMENT_TEST_URL,
+      esewa: { productCode: env.ESEWA_PRODUCT_CODE, secretKey: env.ESEWA_SECRET_KEY },
+      khalti: { secretKey: env.KHALTI_SECRET_KEY },
+    },
+    mail: { smtpUrl: env.SMTP_URL, from: env.MAIL_FROM },
     hasWeakSecret: env.JWT_SECRET_KEY.length < MIN_SECRET_LENGTH,
   };
 };
