@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import googleLogo from '../assets/google-icon.svg'; // Ensure you have the logo assets
 import microsoftLogo from '../assets/microsoft-icon.svg';
-import { useNavigate } from 'react-router-dom'; // Import the hook for navigation
+import { useLocation, useNavigate } from 'react-router-dom'; // Import the hook for navigation
 import { toast } from 'react-toastify';
 import { api } from '../api';
 
@@ -9,6 +9,7 @@ import { api } from '../api';
 const Signup = ({ isDarkMode }) => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const [user, setUser] = useState({
     username: '',
     email: '',
@@ -38,7 +39,7 @@ const Signup = ({ isDarkMode }) => {
     try {
       await api('/api/auth/register', { method: 'POST', body: user });
       toast.success("User Registered Successfully");
-      navigate("/login");
+      navigate("/login", { state: location.state });
     } catch (error) {
       toast.error(error.message);
       setIsLoading(false);

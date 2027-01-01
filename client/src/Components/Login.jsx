@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom'; // Import the hook for navigation
+import { useLocation, useNavigate } from 'react-router-dom'; // Import the hook for navigation
 import googleLogo from '../assets/google-icon.svg'; 
 import microsoftLogo from '../assets/microsoft-icon.svg';
 import loginImage from '../assets/img5.jpg'; 
@@ -11,6 +11,7 @@ import { api } from '../api';
 const Login = ({ isDarkMode, onLogin }) => {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate(); // Use the hook for navigation
+  const location = useLocation();
   const [user, setUser] = useState({  
     email: '',
     password: '',
@@ -34,7 +35,8 @@ const Login = ({ isDarkMode, onLogin }) => {
       const { data } = await api('/api/auth/login', { method: 'POST', body: user });
       onLogin(data.user);
       toast.success("Login Successful");
-      navigate("/");
+      // Go back to the page that asked for a login, if there was one.
+      navigate(location.state?.from ?? "/");
     } catch (error) {
       toast.error(error.message);
       setIsLoading(false);
@@ -42,7 +44,7 @@ const Login = ({ isDarkMode, onLogin }) => {
   };
 
   const handleSignupClick = () => {
-    navigate('/signup'); // Navigate to the signup page
+    navigate('/signup', { state: location.state }); // Navigate to the signup page
   };
 
   return (

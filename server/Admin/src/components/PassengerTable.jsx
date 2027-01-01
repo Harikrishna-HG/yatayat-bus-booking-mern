@@ -1,40 +1,31 @@
 import React from 'react';
+import { usePagedList } from '../usePagedList';
+import DataTable from './DataTable';
+import ListStatus from './ListStatus';
+import Pager from './Pager';
 
-const PassengerTable = () => {
-  // Sample data
-  const passengers = [
-    { id: 1, name: 'John Doe', phone: '123-456-7890', seats: 2, status: 'Booked' },
-    { id: 2, name: 'Jane Smith', phone: '234-567-8901', seats: 1, status: 'Pending' },
-    { id: 3, name: 'Alice Johnson', phone: '345-678-9012', seats: 3, status: 'Cancelled' },
-    { id: 4, name: 'Robert Brown', phone: '456-789-0123', seats: 4, status: 'Booked' },
-  ];
+const COLUMNS = [
+  { title: 'Name', render: (booking) => booking.passengerName },
+  { title: 'Phone Number', render: (booking) => booking.phone },
+  { title: 'Trip', render: (booking) => `${booking.from} to ${booking.to}` },
+  { title: 'Departure Time', render: (booking) => `${booking.date} ${booking.time}` },
+  { title: 'Bus', render: (booking) => booking.busnumber },
+  { title: 'Seats', render: (booking) => booking.seats.join(', ') },
+];
+
+// One row per confirmed booking, because a booking has one contact person.
+const PassengerTable = ({ onSessionExpired }) => {
+  const { items: bookings, loading, error, page, pageCount, setPage } =
+    usePagedList('/api/admin/bookings?status=confirmed', onSessionExpired);
 
   return (
-    <div className="overflow-x-auto mt-6">
-      <p className="mb-2 text-sm text-gray-500">Sample data. Passengers are not connected to the server yet.</p>
-      <table className="min-w-full bg-white shadow-md rounded-lg">
-        <thead>
-          <tr>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">ID</th>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">Name</th>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">Phone Number</th>
-          
-          </tr>
-        </thead>
-        <tbody>
-          {passengers.map((passenger) => (
-            <tr key={passenger.id} className="border-b hover:bg-gray-100">
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{passenger.id}</td>
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{passenger.name}</td>
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{passenger.phone}</td>
-            
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div>
+      <h2 className="text-lg font-semibold text-gray-700 mb-4">Passengers</h2>
+      <ListStatus loading={loading} error={error} isEmpty={bookings.length === 0} emptyText="No passengers yet." />
+      {bookings.length > 0 && <DataTable columns={COLUMNS} rows={bookings} />}
+      <Pager page={page} pageCount={pageCount} setPage={setPage} disabled={loading} />
     </div>
   );
 };
 
 export default PassengerTable;
-

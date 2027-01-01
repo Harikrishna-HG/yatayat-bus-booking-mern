@@ -16,6 +16,7 @@ const createLimiters = () => ({
   // Only failed logins count, so normal use is never blocked.
   login: limiter({ windowMs: 15 * MINUTE, limit: 10, skipSuccessfulRequests: true }),
   register: limiter({ windowMs: 60 * MINUTE, limit: 10 }),
+  booking: limiter({ windowMs: 15 * MINUTE, limit: 30 }),
   contact: limiter({ windowMs: 15 * MINUTE, limit: 5 }),
 });
 

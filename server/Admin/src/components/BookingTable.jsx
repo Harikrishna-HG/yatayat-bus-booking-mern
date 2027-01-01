@@ -1,44 +1,62 @@
 import React from 'react';
+import { api } from '../api';
+import { useAction } from '../useAction';
+import { usePagedList } from '../usePagedList';
+import ConfirmButton from './ConfirmButton';
+import DataTable from './DataTable';
+import ListStatus from './ListStatus';
+import Pager from './Pager';
 
-const BookingTable = () => {
-  // Sample data
-  const bookings = [
-    { id: 1, name: 'John Doe', dateBooked: '2024-09-01', departureTime: '10:00 AM', status: 'Confirmed' },
-    { id: 2, name: 'Jane Smith', dateBooked: '2024-09-02', departureTime: '12:00 PM', status: 'Pending' },
-    { id: 3, name: 'Alice Johnson', dateBooked: '2024-09-03', departureTime: '02:00 PM', status: 'Cancelled' },
-    { id: 4, name: 'Robert Brown', dateBooked: '2024-09-04', departureTime: '04:00 PM', status: 'Confirmed' },
+const STATUS = {
+  confirmed: { label: 'Confirmed', color: 'text-green-600' },
+  pending: { label: 'Pending', color: 'text-yellow-600' },
+  cancelled: { label: 'Cancelled', color: 'text-red-600' },
+};
+
+const BookingTable = ({ onSessionExpired }) => {
+  const { items: bookings, total, loading, error, page, pageCount, setPage, reload } =
+    usePagedList('/api/admin/bookings', onSessionExpired);
+  const { run, isBusy, error: actionError } = useAction(onSessionExpired);
+
+  const cancel = async (id) => {
+    if (await run(() => api(`/api/bookings/${id}/cancel`, { method: 'POST' }))) reload();
+  };
+
+  const columns = [
+    { title: 'ID', render: (booking) => booking._id.slice(-8).toUpperCase() },
+    { title: 'Name', render: (booking) => booking.passengerName },
+    { title: 'Trip', render: (booking) => `${booking.from} to ${booking.to}` },
+    { title: 'Date Booked', render: (booking) => new Date(booking.createdAt).toLocaleDateString() },
+    { title: 'Departure Time', render: (booking) => `${booking.date} ${booking.time}` },
+    { title: 'Seats', render: (booking) => booking.seats.join(', ') },
+    { title: 'Total', render: (booking) => `Rs. ${booking.totalPrice}` },
+    {
+      title: 'Booking Status',
+      render: (booking) => <span className={STATUS[booking.status].color}>{STATUS[booking.status].label}</span>,
+    },
+    {
+      title: 'Actions',
+      render: (booking) => booking.status !== 'cancelled' && (
+        <ConfirmButton
+          label="Cancel"
+          question="Cancel this booking?"
+          confirmLabel="Yes, cancel it"
+          description={`Cancel booking ${booking._id.slice(-8).toUpperCase()}`}
+          onConfirm={() => cancel(booking._id)}
+          disabled={isBusy}
+        />
+      ),
+    },
   ];
 
   return (
-    <div className="overflow-x-auto mt-6">
-      <p className="mb-2 text-sm text-gray-500">Sample data. Bookings are not connected to the server yet.</p>
-      <table className="min-w-full bg-white shadow-md rounded-lg">
-        <thead>
-          <tr>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">ID</th>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">Name</th>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">Date Booked</th>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">Departure Time</th>
-            <th className="py-2 px-4 bg-gray-200 text-left text-xs md:text-sm text-gray-600">Booking Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bookings.map((booking) => (
-            <tr key={booking.id} className="border-b hover:bg-gray-100">
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{booking.id}</td>
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{booking.name}</td>
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{booking.dateBooked}</td>
-              <td className="py-2 px-4 text-xs md:text-sm text-gray-700">{booking.departureTime}</td>
-              <td className={`py-2 px-4 text-xs md:text-sm ${booking.status === 'Confirmed' ? 'text-green-600' : booking.status === 'Pending' ? 'text-yellow-600' : 'text-red-600'}`}>
-                {booking.status}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div>
+      <h2 className="text-lg font-semibold text-gray-700 mb-4">Bookings ({total})</h2>
+      <ListStatus loading={loading} error={error || actionError} isEmpty={bookings.length === 0} emptyText="No bookings yet." />
+      {bookings.length > 0 && <DataTable columns={columns} rows={bookings} />}
+      <Pager page={page} pageCount={pageCount} setPage={setPage} disabled={loading} />
     </div>
   );
 };
 
 export default BookingTable;
-

@@ -7,6 +7,9 @@ const authRoute = require('./router/auth-router');
 const contactRoute = require('./router/contact-router');
 const busRoute = require('./router/bus-router');
 const adminRoute = require('./router/admin-router');
+const routeRoute = require('./router/route-router');
+const tripRoute = require('./router/trip-router');
+const bookingRoute = require('./router/booking-router');
 const checkOrigin = require('./middlewares/origin-middleware');
 const createLimiters = require('./middlewares/rate-limit-middleware');
 const errorMiddleware = require('./middlewares/error-middleware');
@@ -39,6 +42,7 @@ const createApp = () => {
   app.post('/api/auth/login', limiters.login);
   app.post('/api/auth/register', limiters.register);
   app.post('/api/form/contact', limiters.contact);
+  app.post('/api/bookings', limiters.booking);
 
   app.use(checkOrigin(allowedOrigins));
   app.use(express.json({ limit: '10kb' }));
@@ -47,6 +51,9 @@ const createApp = () => {
   app.use('/api/auth', authRoute);
   app.use('/api/form', contactRoute);
   app.use('/api/bus', busRoute);
+  app.use('/api/routes', routeRoute);
+  app.use('/api/trips', tripRoute);
+  app.use('/api/bookings', bookingRoute);
   app.use('/api/admin', adminRoute);
 
   app.use((req, res, next) => next(new HttpError(404, 'Not Found')));

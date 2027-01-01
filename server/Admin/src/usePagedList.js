@@ -13,7 +13,7 @@ export const usePagedList = (path, onSessionExpired) => {
     const controller = new AbortController();
     setList((previous) => ({ ...previous, loading: true, error: '' }));
 
-    api(`${path}?page=${page}&limit=${PAGE_SIZE}`, { signal: controller.signal })
+    api(`${path}${path.includes('?') ? '&' : '?'}page=${page}&limit=${PAGE_SIZE}`, { signal: controller.signal })
       .then(({ data, headers }) => {
         setList({ items: data, total: Number(headers.get('X-Total-Count')) || 0, loading: false, error: '' });
       })

@@ -6,10 +6,19 @@ import BusCard  from './BusCard';
 import BusTable from './BusTable';
 import ContactInfo from './ContactInfo';
 import Overview from './Overview';
+import RoutesPage from './RoutesPage';
+import SeatsPage from './SeatsPage';
+import TripsPage from './TripsPage';
 
 const Dashboard = ({ img, onSignOut, onSessionExpired }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard'); // To track active tab
+  const [seatsTripId, setSeatsTripId] = useState(null); // Trip shown on the Seats page
+
+  const showSeats = (tripId) => {
+    setSeatsTripId(tripId);
+    setActiveTab('seats');
+  };
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -27,7 +36,7 @@ const Dashboard = ({ img, onSignOut, onSessionExpired }) => {
       </div>
 
       {/* Main content */}
-      <div className="flex flex-col flex-1">
+      <div className="flex flex-col flex-1 min-w-0">
         {/* Header */}
         <header className="flex items-center justify-between p-4 shadow-md bg-white">
           <button
@@ -57,8 +66,13 @@ const Dashboard = ({ img, onSignOut, onSessionExpired }) => {
             <Overview setActiveTab={setActiveTab} onSessionExpired={onSessionExpired} />
           )}
 
-          {activeTab === 'passengers' && <PassengerTable />}
-          {activeTab === 'booking' && <BookingTable />}
+          {activeTab === 'passengers' && <PassengerTable onSessionExpired={onSessionExpired} />}
+          {activeTab === 'booking' && <BookingTable onSessionExpired={onSessionExpired} />}
+          {activeTab === 'routes' && <RoutesPage onSessionExpired={onSessionExpired} />}
+          {activeTab === 'trips' && <TripsPage onSessionExpired={onSessionExpired} onShowSeats={showSeats} />}
+          {activeTab === 'seats' && (
+            <SeatsPage tripId={seatsTripId} onChooseTrip={() => setActiveTab('trips')} onSessionExpired={onSessionExpired} />
+          )}
           {activeTab === 'buses' && <BusTable onSessionExpired={onSessionExpired} />}
           {activeTab === 'contacts' && <ContactInfo onSessionExpired={onSessionExpired} />}
           {activeTab === 'addbuses' && <BusCard onSessionExpired={onSessionExpired} />}

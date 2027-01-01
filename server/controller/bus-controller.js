@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const Bus = require('../models/bus-model');
+const Trip = require('../models/trip-model');
 const HttpError = require('../utils/http-error');
+const idParam = require('../utils/object-id');
 const parsePage = require('../utils/paging');
 
 // Function to handle GET requests
@@ -26,20 +28,24 @@ const addBus = async (req, res) => {
   res.status(201).json(savedBus);
 };
 
-// Returns undefined for an id that cannot exist, so callers answer 404 for both cases.
-const busId = (req) => (mongoose.isValidObjectId(req.params.id) ? req.params.id : undefined);
-
 const updateBus = async (req, res) => {
-  const id = busId(req);
-  const bus = id && (await Bus.findByIdAndUpdate(id, req.body, { returnDocument: 'after', runValidators: true }));
+  const bus = await Bus.findByIdAndUpdate(idParam(req, 'Bus not found'), req.body, {
+    returnDocument: 'after',
+    runValidators: true,
+  });
   if (!bus) throw new HttpError(404, 'Bus not found');
   res.json(bus);
 };
 
 const deleteBus = async (req, res) => {
-  const id = busId(req);
-  const bus = id && (await Bus.findByIdAndDelete(id));
-  if (!bus) throw new HttpError(404, 'Bus not found');
+  const id = idParam(req, 'Bus not found');
+  const inUse = await Trip.exists({
+    bus: id,
+    status: 'scheduled',
+    departureAt: mongoose.trusted({ $gt: new Date() }),
+  });
+  if (inUse) throw new HttpError(409, 'This bus has upcoming trips. Cancel them first.');
+  if (!(await Bus.findByIdAndDelete(id))) throw new HttpError(404, 'Bus not found');
   res.json({ message: 'Bus deleted' });
 };
 

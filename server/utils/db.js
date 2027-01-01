@@ -7,7 +7,9 @@ const connectDb = async (uri) => {
   await mongoose.connect(uri, {
     maxPoolSize: 10,
     serverSelectionTimeoutMS: 10000,
-    // Indexes are created on purpose with `npm run db:indexes`, never as a side effect of starting.
+    // Starting never changes the database. MongoDB creates a collection on its first insert,
+    // and indexes are created on purpose with `npm run db:indexes`.
+    autoCreate: false,
     autoIndex: false,
   });
 };

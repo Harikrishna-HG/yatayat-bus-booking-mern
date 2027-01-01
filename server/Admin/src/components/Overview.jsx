@@ -8,12 +8,11 @@ const COLORS = {
   purple: { border: 'border-purple-500', link: 'text-purple-500' },
 };
 
-// Cards without a stat have nothing on the server to count yet.
 const CARDS = [
-  { title: 'Booking', label: 'Total Booking', color: 'green', tab: 'booking' },
+  { title: 'Booking', label: 'Total Booking', color: 'green', stat: 'bookings', tab: 'booking' },
   { title: 'Buses', label: 'Total Buses', color: 'blue', stat: 'buses', tab: 'buses' },
-  { title: 'Routes', label: 'Total Routes', color: 'purple' },
-  { title: 'Passengers', label: 'Total Passengers', color: 'purple', tab: 'passengers' },
+  { title: 'Routes', label: 'Total Routes', color: 'purple', stat: 'routes', tab: 'routes' },
+  { title: 'Passengers', label: 'Total Passengers', color: 'purple', stat: 'passengers', tab: 'passengers' },
   { title: 'Contact Information', label: 'Total contact', color: 'green', stat: 'contacts', tab: 'contacts' },
   { title: 'User Information', label: 'Total User', color: 'blue', stat: 'users' },
 ];
@@ -34,11 +33,6 @@ const Overview = ({ setActiveTab, onSessionExpired }) => {
     return () => controller.abort();
   }, [onSessionExpired]);
 
-  const valueOf = (stat) => {
-    if (!stat) return 'not available yet';
-    return stats ? stats[stat] : '...';
-  };
-
   return (
     <div>
       {error && <p role="alert" className="mb-4 text-sm text-red-600">Could not load the totals. {error}</p>}
@@ -46,7 +40,7 @@ const Overview = ({ setActiveTab, onSessionExpired }) => {
         {CARDS.map(({ title, label, color, stat, tab }) => (
           <div key={title} className={`p-4 bg-white shadow-md rounded-lg border-l-4 ${COLORS[color].border}`}>
             <h2 className="font-semibold text-gray-700 mb-1 md:mb-2">{title}</h2>
-            <p className="text-gray-500 text-sm md:text-base">{label}: {valueOf(stat)}</p>
+            <p className="text-gray-500 text-sm md:text-base">{label}: {stats ? stats[stat] : '...'}</p>
             {tab && (
               <button
                 onClick={() => setActiveTab(tab)}

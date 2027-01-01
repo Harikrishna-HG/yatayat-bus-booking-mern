@@ -6,7 +6,7 @@ There are three parts to deploy: two static websites and one Node.js API.
 
 - [ ] Rotate the MongoDB password and JWT secret. See [SECURITY.md](SECURITY.md).
 - [ ] Run `npm run db:indexes` in `server/`, resolve any duplicates, then run `npm run db:indexes -- --apply`.
-- [ ] Decide what to do with the demo booking page. It takes no real bookings.
+- [ ] Decide how customers pay. The site reserves seats but does not take payments.
 - [ ] Turn on database backups.
 
 ## Choose the addresses

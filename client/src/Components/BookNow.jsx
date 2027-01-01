@@ -1,87 +1,127 @@
-import React, { useState } from 'react';
-import { toast } from 'react-toastify';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { api } from '../api';
+import BookingModal from './BookingModal';
 
+const inputClass = 'w-full text-purple-700 mt-1 p-2 border rounded focus:outline-none focus:ring-2 focus:ring-purple-600';
 
-const BookNow = () => {
-  const [location, setFromLocation] = useState('');
-  const [toLocation, setToLocation] = useState('');
-  const [travelDate, setTravelDate] = useState('');
-  const [tripType, setTripType] = useState('one-way');
-  const [searchResults, setSearchResults] = useState([]);
-  const [showPaymentModal, setShowPaymentModal] = useState(false); // Payment modal state
-  const [verificationCode, setVerificationCode] = useState(''); // Verification code input
+// Today's date in Nepal, as YYYY-MM-DD. Trips are listed in Nepal time.
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' });
 
-  const dummyBuses = [
-    {
-      busNumber: 'MH12AB1234',
-      busType: 'AC',
-      category: 'Deluxe',
-      price: '500',
-      contact: '9876543210',
-      availableSeats: 20,
-    },
-    {
-      busNumber: 'MH12AB5678',
-      busType: 'Non-AC',
-      category: 'Economy',
-      price: '300',
-      contact: '9876543210',
-      availableSeats: 15,
-    },
-  ];
+const searchTrips = async (from, to, date) => {
+  const { data } = await api(`/api/trips?${new URLSearchParams({ from, to, date })}`);
+  return { title: `${from} to ${to}, ${date}`, trips: data };
+};
+
+const BookNow = ({ user }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The search lives in the address, so it is still there after logging in.
+  const [params, setParams] = useSearchParams();
+  const [form, setForm] = useState({
+    from: params.get('from') ?? '',
+    to: params.get('to') ?? '',
+    date: params.get('date') ?? '',
+    returnDate: params.get('returnDate') ?? '',
+  });
+  const [tripType, setTripType] = useState(params.get('returnDate') ? 'round-trip' : 'one-way');
+  const [places, setPlaces] = useState([]);
+  const [results, setResults] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedTripId, setSelectedTripId] = useState(null);
+
+  // Suggestions only. Searching still works if this fails.
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/api/routes', { signal: controller.signal })
+      .then(({ data }) => setPlaces([...new Set(data.flatMap((route) => [route.from, route.to]))].sort()))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const from = params.get('from');
+    const to = params.get('to');
+    const date = params.get('date');
+    const returnDate = params.get('returnDate');
+    if (!from || !to || !date) return undefined;
+
+    let ignore = false; // set when a newer search replaces this one
+    setLoading(true);
+    setError('');
+    Promise.all([searchTrips(from, to, date), ...(returnDate ? [searchTrips(to, from, returnDate)] : [])])
+      .then((legs) => !ignore && setResults(legs))
+      .catch((err) => {
+        if (ignore) return;
+        setResults(null);
+        setError(err.message);
+      })
+      .finally(() => !ignore && setLoading(false));
+    return () => {
+      ignore = true;
+    };
+  }, [params]);
+
+  const handleInput = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setSearchResults(dummyBuses);
+    const { returnDate, ...search } = form;
+    setParams(tripType === 'round-trip' ? { ...search, returnDate } : search);
   };
 
-  const handleBookNow = () => {
-    setShowPaymentModal(true); // Show payment modal
-  };
-
-  const handlePaymentSubmit = () => {
-    if (verificationCode === '8848') {
-      setShowPaymentModal(false); // Close payment modal
-      toast.success('Demo complete. No payment was taken and no seat was reserved.');
-    } else {
-      toast.error('Invalid verification code. Please try again.');
-    }
+  const handleBookNow = (tripId) => {
+    if (user) setSelectedTripId(tripId);
+    else navigate('/login', { state: { from: location.pathname + location.search } });
   };
 
   return (
     <div className="flex flex-wrap pt-24 mb-8 px-2">
       {/* Booking Form */}
-      <div className="w-full lg:w-1/2 p-5 bg-white rounded shadow-2xl">
+      <div className="w-full lg:w-1/2 p-5 bg-white rounded shadow-2xl self-start">
         <form onSubmit={handleSubmit} className="space-y-5">
+          <datalist id="places">
+            {places.map((place) => <option key={place} value={place} />)}
+          </datalist>
           <div>
-            <label className="block text-purple-700">From:</label>
+            <label htmlFor="from" className="block text-purple-700">From:</label>
             <input
+              id="from"
               type="text"
-              value={location}
-              onChange={(e) => setFromLocation(e.target.value)}
-              className="w-full text-purple-700 mt-1 p-2 border rounded focus:outline-none focus:ring-2 focus:ring-purple-600"
+              name="from"
+              list="places"
+              value={form.from}
+              onChange={handleInput}
+              className={inputClass}
               placeholder="Enter starting location"
               required
             />
           </div>
           <div>
-            <label className="block text-purple-700">To:</label>
+            <label htmlFor="to" className="block text-purple-700">To:</label>
             <input
+              id="to"
               type="text"
-              value={toLocation}
-              onChange={(e) => setToLocation(e.target.value)}
-              className="w-full text-purple-700 mt-1 p-2 border rounded focus:outline-none focus:ring-2 focus:ring-purple-600"
+              name="to"
+              list="places"
+              value={form.to}
+              onChange={handleInput}
+              className={inputClass}
               placeholder="Enter destination location"
               required
             />
           </div>
           <div>
-            <label className="block text-purple-700">Date:</label>
+            <label htmlFor="date" className="block text-purple-700">Date:</label>
             <input
+              id="date"
               type="date"
-              value={travelDate}
-              onChange={(e) => setTravelDate(e.target.value)}
-              className="w-full text-purple-700 mt-1 p-2 border rounded focus:outline-none focus:ring-2 focus:ring-purple-600"
+              name="date"
+              min={today()}
+              value={form.date}
+              onChange={handleInput}
+              className={inputClass}
               required
             />
           </div>
@@ -111,6 +151,21 @@ const BookNow = () => {
               <label htmlFor="two-way" className="text-purple-700">Round-trip</label>
             </div>
           </div>
+          {tripType === 'round-trip' && (
+            <div>
+              <label htmlFor="returnDate" className="block text-purple-700">Return date:</label>
+              <input
+                id="returnDate"
+                type="date"
+                name="returnDate"
+                min={form.date || today()}
+                value={form.returnDate}
+                onChange={handleInput}
+                className={inputClass}
+                required
+              />
+            </div>
+          )}
           <button
             type="submit"
             className="w-full p-2 bg-purple-600 text-white rounded hover:bg-purple-700"
@@ -121,75 +176,50 @@ const BookNow = () => {
       </div>
 
       {/* Search Results */}
-      <div className="w-full lg:w-1/2 p-5">
-        {searchResults.length > 0 ? (
-          <div className="space-y-5">
-            {searchResults.map((bus, index) => (
-              <BusCard key={index} bus={bus} onBookNow={handleBookNow} />
-            ))}
-          </div>
-        ) : (
-          <p className="text-white">No search results yet. Fill out the form and click &quot;Search&quot; to see available buses.</p>
+      <div className="w-full lg:w-1/2 p-5 space-y-5" aria-live="polite">
+        {loading && <p>Searching...</p>}
+        {error && <p role="alert">{error}</p>}
+        {!loading && !error && !results && (
+          <p>No search results yet. Fill out the form and click &quot;Search&quot; to see available buses.</p>
         )}
+        {!loading && results?.map(({ title, trips }) => (
+          <section key={title} className="space-y-5">
+            <h2 className="text-lg font-semibold break-words">{title}</h2>
+            {trips.length === 0 && <p>No buses found for this day.</p>}
+            {trips.map((trip) => <TripCard key={trip._id} trip={trip} onBookNow={handleBookNow} />)}
+          </section>
+        ))}
       </div>
 
-      {/* Payment Modal */}
-      {showPaymentModal && (
-        <div className="fixed inset-0 flex items-center justify-center bg-gray-800 bg-opacity-75">
-          <div className="bg-white p-8 rounded-lg shadow-lg w-96">
-            <h3 className="text-xl font-bold text-purple-700 mb-4">Payment Options</h3>
-            <p className="mb-4 p-2 text-sm rounded bg-yellow-100 text-yellow-900">
-              Demo only. No payment is taken and no seat is reserved.
-            </p>
-            <p className="mb-2 text-purple-700">Select a payment method:</p>
-            <select className="w-full p-2 border rounded mb-4 text-purple-700">
-              <option value="esewa">eSewa</option>
-              <option value="phonepe">PhonePe</option>
-              <option value="bank">Other Banks</option>
-            </select>
-            <p className="mb-2 text-purple-700">Enter verification code:</p>
-            <input
-              type="text"
-              value={verificationCode}
-              onChange={(e) => setVerificationCode(e.target.value)}
-              className="w-full p-2 border rounded mb-4 text-purple-700"
-              placeholder="Enter verification code"
-            />
-            <button
-              onClick={handlePaymentSubmit}
-              className="w-full p-2 bg-purple-600 text-white rounded hover:bg-purple-700"
-            >
-              Submit Payment
-            </button>
-            <button
-              onClick={() => setShowPaymentModal(false)}
-              className="w-full p-2 mt-2 border rounded text-purple-700"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+      {selectedTripId && (
+        <BookingModal tripId={selectedTripId} user={user} onClose={() => setSelectedTripId(null)} />
       )}
     </div>
   );
 };
 
-const BusCard = ({ bus, onBookNow }) => (
+const TripCard = ({ trip, onBookNow }) => (
   <div className="p-4 border rounded shadow-sm bg-white">
     <div className="flex justify-between items-center">
       <div>
-        <h3 className="text-lg font-semibold text-purple-700">Bus Number: {bus.busNumber}</h3>
-        <p className="text-purple-700 ">Type: {bus.busType}</p>
-        <p className="text-purple-700">Category: {bus.category}</p>
-        <p className="text-purple-700">Price: {bus.price}</p>
-        <p className="text-purple-700">Contact: {bus.contact}</p>
-        <p className="text-purple-700">Available Seats: {bus.availableSeats}</p>
+        <h3 className="text-lg font-semibold text-purple-700">Departure: {trip.time}</h3>
+        <p className="text-purple-700">Bus Number: {trip.bus?.busnumber ?? 'To be announced'}</p>
+        {trip.bus && (
+          <>
+            <p className="text-purple-700">Type: {trip.bus.bustype}</p>
+            <p className="text-purple-700">Category: {trip.bus.category}</p>
+            <p className="text-purple-700">Contact: {trip.bus.contact}</p>
+          </>
+        )}
+        <p className="text-purple-700">Price: Rs. {trip.price}</p>
+        <p className="text-purple-700">Available Seats: {trip.availableSeats}</p>
       </div>
       <button
-        onClick={() => onBookNow(bus)}
-        className="px-4 py-2 bg-purple-700 text-white rounded hover:border hover:bg-white hover:text-purple-700"
+        onClick={() => onBookNow(trip._id)}
+        disabled={trip.availableSeats === 0}
+        className="px-4 py-2 bg-purple-700 text-white rounded hover:border hover:bg-white hover:text-purple-700 disabled:opacity-50"
       >
-        Book Now
+        {trip.availableSeats === 0 ? 'Full' : 'Book Now'}
       </button>
     </div>
   </div>

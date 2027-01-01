@@ -17,6 +17,7 @@ const Login = lazy(() => import("./Components/Login"));
 const Logout = lazy(() => import("./Components/Logout"));
 const Signup = lazy(() => import("./Components/Signup"));
 const BookNow = lazy(() => import("./Components/BookNow"));
+const MyBookings = lazy(() => import("./Components/MyBookings"));
 const BusCard = lazy(() => import("./Components/BusCard"));
 const Page = lazy(() => import("./Components/Page"));
 const Team = lazy(() => import("./Components/Team"));
@@ -59,7 +60,8 @@ const App = () => {
           <Route path="/" element={<><HeroSection isDarkMode={isDarkMode} /><Card isDarkMode={isDarkMode} /><About isDarkMode={isDarkMode} /><Accordion isDarkMode={isDarkMode} /><Contact isDarkMode={isDarkMode} /></>} />
           <Route path="/login" element={<Login isDarkMode={isDarkMode} onLogin={changeUser} />} />
           <Route path="/loginout" element={<Logout onLogout={handleLogout} />} />
-          <Route path="/booknow" element={<BookNow />} />
+          <Route path="/booknow" element={<BookNow user={user} />} />
+          <Route path="/mybookings" element={<MyBookings />} />
           <Route path="/about" element={<><Card isDarkMode={isDarkMode} element='pt-20' /><About isDarkMode={isDarkMode} /></>} />
           <Route path="/accordion" element={<Accordion isDarkMode={isDarkMode} />} />
           <Route path="/contact" element={<><Contact isDarkMode={isDarkMode} /><Team isDarkMode={isDarkMode}/></>} />

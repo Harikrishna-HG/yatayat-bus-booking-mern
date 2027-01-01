@@ -19,7 +19,7 @@ let mongod;
 const startDb = async () => {
   mongod = await MongoMemoryServer.create();
   await connectDb(mongod.getUri('yatayat-test'));
-  await User.createIndexes();
+  for (const model of Object.values(mongoose.models)) await model.createIndexes();
 };
 
 const stopDb = async () => {

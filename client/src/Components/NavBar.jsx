@@ -44,6 +44,11 @@ const NavBar = ({ isDarkMode, toggleDarkMode, toggleMenu, isMenuOpen, user }) =>
          <Link to="/faq" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
            FAQs
          </Link>
+         {user && (
+           <Link to="/mybookings" className="hover:text-gray-800 text-center block md:inline-block mt-4 md:mt-0 mx-2">
+             My Bookings
+           </Link>
+         )}
          <Link to="/booknow" className="hover:text-gray-800 text-center block md:hidden mt-4 mx-2">
            Book Now
          </Link>

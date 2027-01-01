@@ -45,8 +45,13 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen, setActiveTab }) => {
             </a>
           </li>
           <li>
-            <a href="#" className="block py-2 px-4 hover:bg-blue-600 rounded">
+            <a href="#" onClick={() => setActiveTab('routes')} className="block py-2 px-4 hover:bg-blue-600 rounded">
               Routes
+            </a>
+          </li>
+          <li>
+            <a href="#" onClick={() => setActiveTab('trips')} className="block py-2 px-4 hover:bg-blue-600 rounded">
+              Trips
             </a>
           </li>
           <li>
@@ -55,7 +60,7 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen, setActiveTab }) => {
             </a>
           </li>
           <li>
-            <a href="#" className="block py-2 px-4 hover:bg-blue-600 rounded">
+            <a href="#" onClick={() => setActiveTab('seats')} className="block py-2 px-4 hover:bg-blue-600 rounded">
               Seats
             </a>
           </li>

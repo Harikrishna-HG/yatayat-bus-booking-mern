@@ -1,7 +1,10 @@
 // Usage: npm run db:indexes              only reports
-//        npm run db:indexes -- --apply   creates the unique email index
+//        npm run db:indexes -- --apply   creates the indexes
 require('dotenv').config();
 const User = require('../models/user-model');
+const Booking = require('../models/booking-model');
+const Route = require('../models/route-model');
+const Trip = require('../models/trip-model');
 const { connectDb, disconnectDb, safeDbMessage } = require('../utils/db');
 
 const main = async () => {
@@ -20,11 +23,11 @@ const main = async () => {
   }
 
   if (!process.argv.includes('--apply')) {
-    console.log('No duplicate emails. Run again with --apply to create the unique index.');
+    console.log('No duplicate emails. Run again with --apply to create the indexes.');
     return;
   }
-  await User.createIndexes();
-  console.log('Unique email index is in place.');
+  for (const model of [User, Route, Trip, Booking]) await model.createIndexes();
+  console.log('All indexes are in place.');
 };
 
 main()

@@ -98,7 +98,7 @@ test('only admins can read the dashboard totals', async () => {
   await Contact.create([message, message]);
   const admin = await loginAs(app, { email: 'admin@example.com', isAdmin: true });
   const res = await admin.get('/api/admin/stats').expect(200);
-  assert.deepEqual(res.body, { buses: 1, contacts: 2, users: 2 });
+  assert.deepEqual(res.body, { bookings: 0, passengers: 0, routes: 0, buses: 1, contacts: 2, users: 2 });
 });
 
 test('browsers on the admin site may send PUT and DELETE', async () => {

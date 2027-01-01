@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 
 const PAGE_SIZE = 50;
@@ -45,9 +46,9 @@ const BusCard = () => {
                   <p className='text-purple-700'>Contact: {bus.contact}</p>
                   <p className='text-purple-700'>Available Seats: {bus.seats}</p>
                 </div>
-                <button className="px-4 py-2 bg-purple-700 text-white rounded hover:border hover:bg-white hover:text-purple-700">
+                <Link to="/booknow" className="px-4 py-2 bg-purple-700 text-white rounded hover:border hover:bg-white hover:text-purple-700">
                   Book Now
-                </button>
+                </Link>
               </div>
             </div>
           ))}
