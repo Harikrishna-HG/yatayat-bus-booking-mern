@@ -3,15 +3,16 @@ const router = express.Router();
 const {home, register, login}= require("../controller/auth-controller")
 const authControllers = require("../controller/auth-controller");
 const validate = require("../middlewares/validate-middleware");
-const { signupSchema } = require("../validators/auth-validator");
+const authLimiter = require("../middlewares/rate-limit-middleware");
+const { signupSchema, loginSchema } = require("../validators/auth-validator");
 
 
 router.route("/").get(authControllers.home);
 
 router.route("/register")
-.post(validate(signupSchema),authControllers.register);
+.post(authLimiter, validate(signupSchema),authControllers.register);
 
-router.route("/login").post(authControllers.login);
+router.route("/login").post(authLimiter, validate(loginSchema), authControllers.login);
 
 
 

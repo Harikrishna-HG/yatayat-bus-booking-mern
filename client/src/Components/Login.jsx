@@ -40,10 +40,9 @@ const Login = ({ isDarkMode }) => {
       
       if (response.ok) {
         const data = await response.json();
-        console.log("login", data);
 
         // Check for admin credentials
-        if (user.email === 'admin@gmail.com' && user.password === 'admin') {
+        if (data.isAdmin) {
           navigate('/admin');
         } else {
           toast.success("Login Successful");

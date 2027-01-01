@@ -13,7 +13,6 @@ const home = async (req, res) => {
 // Registration Logic
 const register = async (req, res) => {
   try {
-    console.log(req.body);
     const { username, email, phone, password } = req.body;
 
     // Check if the user already exists
@@ -50,7 +49,7 @@ const login = async (req, res) => {
     // Check if the user exists
     const userExist = await User.findOne({email});
     if (!userExist) {
-      return res.status(400).json({ message: "Invalid Credentials" });
+      return res.status(401).json({ message: "Invalid email or password" });
     }
 
     // Compare the password
@@ -60,6 +59,7 @@ const login = async (req, res) => {
         msg: "Login successful",
         token: await userExist.generateToken(),
         userId: userExist._id.toString(),
+        isAdmin: userExist.isAdmin,
       });
     }else{
       res.status(401).json({ message: "Invalid email or password" });
