@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-export const BusForm = () => {
+export const BusForm = ({ token }) => {
   const [user, setUser] = useState({
     busnumber: "",
     bustype: "",
@@ -27,6 +27,7 @@ export const BusForm = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(user),
       });
